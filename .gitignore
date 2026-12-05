@@ -1,0 +1,14 @@
+*.pyc
+__pycache__
+*.swp
+.idea
+*.iml
+.vscode
+build
+dist
+*.egg*
+.DS_Store
+*.zip
+.venv
+.pytest_cache
+dev/.env

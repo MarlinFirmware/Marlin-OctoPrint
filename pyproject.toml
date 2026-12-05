@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "OctoPrint-Marlin"
+version = "0.1.0.dev0"
+description = "Track the Marlin firmware version of each printer and get notified of new Marlin releases"
+authors = [
+    {name = "Scott Lahteine", email = "thinkyhead@users.noreply.github.com"}
+]
+readme = {file = "README.md", content-type = "text/markdown"}
+dynamic = [
+    "license"
+]
+
+requires-python = ">=3.7, <4"
+
+# Any requirements besides OctoPrint go here.
+dependencies = []
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = [
+    "octoprint_marlin",
+    "octoprint_marlin.*"
+]
+
+[project.entry-points."octoprint.plugin"]
+marlin = "octoprint_marlin"
+
+[project.urls]
+Homepage = "https://github.com/MarlinFirmware/OctoPrint-Marlin"
+
+[project.optional-dependencies]
+develop = [
+    "go-task-bin",
+    "pytest"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

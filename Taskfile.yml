@@ -1,0 +1,107 @@
+# https://taskfile.dev
+#
+# No `task` installed? Run it through uv:  uvx --from go-task-bin task <name>
+
+version: "3"
+
+env:
+  LOCALES: []  # included locales, e.g. ["de", "fr"]
+  TRANSLATIONS: octoprint_marlin/translations  # translations folder, do not touch
+
+vars:
+  COMPOSE: docker compose -f dev/compose.yml
+
+tasks:
+  ### Development OctoPrint (Docker, compose project "mh-octo", http://localhost:5050)
+
+  dev:up:
+    desc: Start the dev OctoPrint with this plugin installed from the source tree
+    cmds:
+      - "{{.COMPOSE}} up -d"
+
+  dev:down:
+    desc: Stop and remove the dev OctoPrint container (the mh-octo_octoprint volume is kept)
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  dev:restart:
+    desc: Restart the dev OctoPrint (needed after Python changes)
+    cmds:
+      - "{{.COMPOSE}} restart octoprint"
+
+  dev:logs:
+    desc: Follow octoprint.log, filtered to this plugin
+    cmds:
+      - "{{.COMPOSE}} exec octoprint tail -n 200 -F /octoprint/octoprint/logs/octoprint.log | grep --line-buffered -i marlin"
+
+  dev:reinstall:
+    desc: Reinstall the plugin (after changing pyproject.toml metadata or entry points)
+    cmds:
+      - "{{.COMPOSE}} exec octoprint pip install --no-warn-script-location -e '/plugin-src[develop]'"
+      - task: dev:restart
+
+  test:
+    desc: Run the test suite inside the dev OctoPrint container
+    cmds:
+      - "{{.COMPOSE}} exec -w /plugin-src octoprint python -m pytest {{.CLI_ARGS}}"
+
+  ### Build related
+
+  install:
+    desc: Installs the plugin into the current venv
+    cmds:
+      - "python -m pip install -e .[develop]"
+
+  build:
+    desc: Builds sdist & wheel
+    cmds:
+      - python -m build --sdist --wheel
+
+  ### Translation related
+
+  babel-new:
+    desc: Create a new translation for a locale
+    cmds:
+      - task: babel-extract
+      - |
+        pybabel init --input-file=translations/messages.pot --output-dir=translations --locale="{{ .CLI_ARGS }}"
+
+  babel-extract:
+    desc: Update pot file from source
+    cmds:
+      - pybabel extract --mapping-file=babel.cfg --output-file=translations/messages.pot --msgid-bugs-address=i18n@octoprint.org --copyright-holder="The OctoPrint Project" .
+
+  babel-update:
+    desc: Update translation files from pot file
+    cmds:
+      - for:
+          var: LOCALES
+        cmd: pybabel update --input-file=translations/messages.pot --output-dir=translations --locale={{ .ITEM }}
+
+  babel-refresh:
+    desc: Update translation files from source
+    cmds:
+      - task: babel-extract
+      - task: babel-update
+
+  babel-compile:
+    desc: Compile translation files
+    cmds:
+      - pybabel compile --directory=translations
+
+  babel-bundle:
+    desc: Bundle translations
+    preconditions:
+      - test -d {{ .TRANSLATIONS }}
+    cmds:
+      - for:
+          var: LOCALES
+        cmd: |
+          locale="{{ .ITEM }}"
+          source="translations/${locale}"
+          target="{{ .TRANSLATIONS }}/${locale}"
+
+          [ ! -d "${target}" ] || rm -r "${target}"
+
+          echo "Copying translations for locale ${locale} from ${source} to ${target}..."
+          cp -r "${source}" "${target}"

@@ -1,0 +1,72 @@
+# Development OctoPrint for the OctoPrint-Marlin plugin.
+#
+#   task dev:up            (or: docker compose -f dev/compose.yml up -d)
+#   open http://localhost:5050
+#
+# Compose project "mh-octo" reuses the volume "mh-octo_octoprint" (OctoPrint's whole basedir:
+# users, API key, settings, the installed plugin). On a fresh machine it is created and OctoPrint
+# shows its setup wizard on first visit.
+#
+# The repo is mounted at /plugin-src and installed editable (pip -e) on first start, so Python
+# changes need only `task dev:restart`; templates and JS are served from the source tree.
+#
+# Settings in dev/.env (all optional, git-ignored):
+#   OCTOPRINT_PORT=5050                          web UI port (not 5000: macOS AirPlay uses it)
+#   OCTOPRINT_IMAGE=octoprint/octoprint:canary   test against another OctoPrint (e.g. 2.x)
+#   SIM_ADDR=host.docker.internal:8199           a MarlinSimulator G-code socket
+#   VIRTUAL_FIRMWARE=Marlin 2.1.2.5 (Nov 19 2024 12:00:00)   what the virtual printer's M115 reports
+#
+# Printers to connect to:
+#   VIRTUAL                            OctoPrint's bundled virtual printer, answering M115 as Marlin
+#                                      (VIRTUAL_FIRMWARE). No simulator needed.
+#   socket://host.docker.internal:8199 a MarlinSimulator started with `--serial-port 8199`
+#                                      (the same socket plugin as Marlin's buildroot/share/hosts/octoprint.yml).
+
+name: mh-octo
+
+services:
+  octoprint:
+    image: ${OCTOPRINT_IMAGE:-octoprint/octoprint:latest}
+    ports:
+      - "${OCTOPRINT_PORT:-5050}:5000"
+    environment:
+      - SIM_ADDR=${SIM_ADDR:-host.docker.internal:8199}
+      - VIRTUAL_FIRMWARE=${VIRTUAL_FIRMWARE:-Marlin 2.1.2.5 (Nov 19 2024 12:00:00)}
+    volumes:
+      - octoprint:/octoprint
+      - ..:/plugin-src
+    entrypoint: ["/bin/sh", "/plugin-src/dev/entrypoint.sh"]
+    configs:
+      - source: sim_socket_plugin
+        target: /octoprint/octoprint/plugins/marlin_sim_socket.py
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+configs:
+  sim_socket_plugin:
+    content: |
+      # coding=utf-8
+      __plugin_name__ = "Marlin Simulator Socket"
+      __plugin_pythoncompat__ = ">=3.7,<4"
+
+      import os
+      import serial
+
+      URL = "socket://" + os.environ.get("SIM_ADDR", "host.docker.internal:8199")
+
+      def _ports(candidates):
+          return [URL]
+
+      def _factory(comm, port, baudrate, read_timeout, *args, **kwargs):
+          if port != URL:
+              return None
+          return serial.serial_for_url(URL, baudrate=baudrate, timeout=read_timeout, write_timeout=0)
+
+      __plugin_hooks__ = {
+          "octoprint.comm.transport.serial.additional_port_names": _ports,
+          "octoprint.comm.transport.serial.factory": _factory,
+      }
+
+volumes:
+  octoprint:

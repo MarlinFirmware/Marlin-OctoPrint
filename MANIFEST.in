@@ -1,0 +1,4 @@
+include README.md
+recursive-include octoprint_marlin/templates *
+recursive-include octoprint_marlin/translations *
+recursive-include octoprint_marlin/static *
