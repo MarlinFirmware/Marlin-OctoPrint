@@ -18,7 +18,7 @@ whether to include prereleases are set there too.
 Install via the bundled [Plugin Manager](https://docs.octoprint.org/en/main/bundledplugins/pluginmanager.html)
 or manually using this URL:
 
-    https://github.com/MarlinFirmware/OctoPrint-Marlin/archive/main.zip
+    https://github.com/MarlinFirmware/Marlin-OctoPrint/archive/main.zip
 
 ## Development
 

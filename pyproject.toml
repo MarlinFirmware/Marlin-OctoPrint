@@ -32,7 +32,7 @@ include = [
 marlin = "octoprint_marlin"
 
 [project.urls]
-Homepage = "https://github.com/MarlinFirmware/OctoPrint-Marlin"
+Homepage = "https://github.com/MarlinFirmware/Marlin-OctoPrint"
 
 [project.optional-dependencies]
 develop = [

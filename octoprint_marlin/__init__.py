@@ -262,9 +262,9 @@ class MarlinPlugin(
                 "displayVersion": self._plugin_version,
                 "type": "github_release",
                 "user": "MarlinFirmware",
-                "repo": "OctoPrint-Marlin",
+                "repo": "Marlin-OctoPrint",
                 "current": self._plugin_version,
-                "pip": "https://github.com/MarlinFirmware/OctoPrint-Marlin/archive/{target_version}.zip",
+                "pip": "https://github.com/MarlinFirmware/Marlin-OctoPrint/archive/{target_version}.zip",
             }
         }
 

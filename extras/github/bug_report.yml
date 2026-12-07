@@ -6,7 +6,7 @@ body:
       value: >-
         **Thank you for wanting to report a bug in OctoPrint-Marlin!**
 
-          * First, be sure you are running the [latest version of the OctoPrint-Marlin plugin](https://github.com/MarlinFirmware/OctoPrint-Marlin/releases).
+          * First, be sure you are running the [latest version of the OctoPrint-Marlin plugin](https://github.com/MarlinFirmware/Marlin-OctoPrint/releases).
           * You will also need to [enable debugging on the plugin](https://docs.octoprint.org/en/main/configuration/logging_yaml.html).
             * This may be done through the *Settings* > *OctoPrint* > *Logging* > *Logging Levels* section.
             * Select the "octoprint.plugins.marlin" name, and make sure Level is "DEBUG".
