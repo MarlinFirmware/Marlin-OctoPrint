@@ -1,19 +1,28 @@
 """
 Smoke test: the plugin module loads and registers its implementation and hooks.
 
-Needs OctoPrint importable, so run it in the dev container: `task test`.
+Needs OctoPrint importable, so it runs in the dev container (`task test`) and is skipped elsewhere.
 """
 
-import octoprint_marlin
+import pytest
+
+pytest.importorskip("octoprint")
+
+import octoprint_marlin  # noqa: E402
 
 
 def test_plugin_load():
     octoprint_marlin.__plugin_load__()
     impl = octoprint_marlin.__plugin_implementation__
     assert isinstance(impl, octoprint_marlin.MarlinPlugin)
-    assert "octoprint.comm.protocol.firmware.info" in octoprint_marlin.__plugin_hooks__
+    assert "octoprint.plugin.softwareupdate.check_config" in octoprint_marlin.__plugin_hooks__
 
 
 def test_settings_defaults():
     defaults = octoprint_marlin.MarlinPlugin().get_settings_defaults()
-    assert defaults["printers"] == {}
+    assert defaults == {"check_interval_hours": 24, "include_prereleases": False}
+
+
+def test_api_commands():
+    commands = octoprint_marlin.MarlinPlugin().get_api_commands()
+    assert set(commands) == {"set_version", "use_detected", "dismiss", "check_now"}

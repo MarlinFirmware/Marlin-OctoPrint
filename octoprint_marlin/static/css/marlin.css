@@ -1,1 +1,9 @@
-/* TODO: Have your plugin's CSS files generated to here. */
+/* Generated from ../less/marlin.less (kept identical by hand; it's this small) */
+
+.marlin-printers td.marlin-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.marlin-printers .form-inline {
+  margin: 0;
+}

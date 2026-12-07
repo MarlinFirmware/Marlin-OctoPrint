@@ -11,10 +11,14 @@ package `octoprint_marlin`) for printers running Marlin firmware.
 
 ## Layout
 
-    octoprint_marlin/__init__.py     plugin class, hooks, __plugin_load__
+    octoprint_marlin/__init__.py     plugin class: events, API, timer, state pushed to the UI
+    octoprint_marlin/versions.py     version parsing, M115 interpretation, update selection (pure)
+    octoprint_marlin/releases.py     GitHub release list with ETag cache (pure)
+    octoprint_marlin/printers.py     per-printer records in the data folder (pure)
     octoprint_marlin/templates/      Jinja2 templates (autoescaped; use |safe only where needed)
     octoprint_marlin/static/         js/ css/ less/ assets
-    tests/                           pytest
+    tests/                           pytest; conftest.py imports the pure modules top-level
+    tests/fixtures/releases.json     recorded GitHub releases (refresh with `gh api --paginate`)
     dev/                             Docker dev environment (compose file, entrypoint, dev settings)
     extras/marlin.md                 plugins.octoprint.org listing stub (fill in before publishing)
 
@@ -43,6 +47,20 @@ All commands run from the repo root; `task` may be `uvx --from go-task-bin task`
 - Network calls (GitHub API) are rate-limited and cached; the plugin must work offline.
 - Settings changes: bump `get_settings_version()` and migrate in `on_settings_migrate()`.
 - User-visible strings go through `gettext` (`_()` in templates, `gettext()` in JS).
+- Support OctoPrint 1.11 and 2.x. Prefer events (e.g. `FirmwareData`) over serial-only comm hooks,
+  which 2.x moved into the `serial_connector` plugin. Error replies are JSON `{"error": ...}` in both.
+
+## Frontend pitfalls
+
+- OctoPrint's `_` is lodash plus `_.sprintf`; underscore.string helpers such as `_.lpad` and
+  `_.unescapeHTML` do NOT exist. A throwing helper inside a Knockout binding silently breaks the
+  rest of the row (every `visible:` element shows at once).
+- The backend pushes new state (`plugin_message`) before the API response arrives, so row objects
+  may already be replaced when a `.done()` runs: act on the current row by id, not the captured one.
+- PNotify notices are `position: fixed` (`offsetParent` is null); test visibility with
+  `getComputedStyle(el).display`.
+- Logging in a test browser: the API key can't open a UI session. Use a temporary user with
+  `accessControl.autologinLocal` on the dev instance, and remove both afterwards.
 - Commits: one logical change each, title prefixed with a gitmoji Unicode character
   (e.g. `✨ Detect Marlin version from M115`), no trailing period, body usually empty.
 - Verify in the dev OctoPrint before calling a change done; say what was and wasn't tested.

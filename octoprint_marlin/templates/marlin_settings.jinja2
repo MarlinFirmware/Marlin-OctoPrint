@@ -1,3 +1,138 @@
 <h3>{{ _('Marlin') }}</h3>
 
-<p>{{ _('Marlin versions for each printer profile will be listed here.') }}</p>
+<p class="marlin-releases">
+    <!-- ko if: latest -->
+    {{ _('Latest Marlin release') }}:
+    <a target="_blank" rel="noopener noreferrer" data-bind="attr: { href: latest().url }, text: latest().tag"></a>
+    <!-- /ko -->
+    <!-- ko ifnot: latest -->
+    {{ _('No Marlin release information yet.') }}
+    <!-- /ko -->
+    <small class="muted" data-bind="visible: fetchedText, text: fetchedText"></small>
+    <button class="btn btn-mini" data-bind="click: checkNow, enable: canEdit() && !checking()">
+        <i class="fa fa-sync" data-bind="css: { 'fa-spin': checking }"></i> {{ _('Check now') }}
+    </button>
+</p>
+<div class="alert alert-error" data-bind="visible: fetchError">
+    {{ _('Could not check for Marlin releases') }}: <span data-bind="text: fetchError"></span>
+</div>
+
+<table class="table table-condensed marlin-printers">
+    <thead>
+        <tr>
+            <th>{{ _('Printer') }}</th>
+            <th>{{ _('Firmware') }}</th>
+            <th>{{ _('Updates') }}</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody data-bind="foreach: printers">
+        <tr>
+            <td>
+                <strong data-bind="text: name"></strong>
+                <span class="label label-success" data-bind="visible: connected" title="{{ _('OctoPrint is connected to this printer') }}">{{ _('connected') }}</span>
+                <div class="muted" data-bind="text: model"></div>
+            </td>
+
+            <!-- ko ifnot: editing -->
+            <td>
+                <span data-bind="text: $parent.firmwareText($data)"></span>
+                <div class="muted"><small data-bind="text: $parent.sourceText($data)"></small></div>
+                <!-- ko if: $parent.isDevVersion(version) -->
+                <div><small data-bind="text: $parent.buildAgeText($data)"></small></div>
+                <div class="text-warning">
+                    <small>{{ _('Development branch: newest code, but not a tested release. It changes daily, so the build date tells how current it is.') }}</small>
+                </div>
+                <!-- /ko -->
+                <div class="text-warning" data-bind="visible: vendor">
+                    <small>{{ _('Vendor build: a newer Marlin may need a new configuration for this machine.') }}</small>
+                </div>
+                <!-- ko if: source === 'manual' && detected && detected.firmware_name -->
+                <div class="muted"><small>{{ _('Printer reports') }}: <span data-bind="text: detected.firmware_name"></span></small></div>
+                <!-- /ko -->
+            </td>
+            <td>
+                <!-- ko if: same_line -->
+                <div>
+                    <a target="_blank" rel="noopener noreferrer" data-bind="attr: { href: same_line.url }, text: same_line.tag"></a>
+                    <small class="muted">{{ _('same release line') }}</small>
+                </div>
+                <!-- /ko -->
+                <!-- ko if: newest -->
+                <div>
+                    <a target="_blank" rel="noopener noreferrer" data-bind="attr: { href: newest.url }, text: newest.tag"></a>
+                    <small class="muted">{{ _('newest, may need a configuration update') }}</small>
+                </div>
+                <!-- /ko -->
+                <span class="text-success" data-bind="visible: firmware === 'marlin' && version && !same_line && !newest && !$parent.isDevVersion(version)">
+                    <i class="fa fa-check"></i> {{ _('Up to date') }}
+                </span>
+                <span class="text-success" data-bind="visible: firmware === 'marlin' && build_date && !same_line && !newest && $parent.isDevVersion(version)">
+                    <i class="fa fa-check"></i> {{ _('No release is newer than this build') }}
+                </span>
+                <div class="muted" data-bind="visible: dismissed && !alert && (same_line || newest)">
+                    <small>{{ _('No reminders until a release newer than') }} <span data-bind="text: dismissed"></span></small>
+                </div>
+            </td>
+            <td class="marlin-actions">
+                <button class="btn btn-mini" data-bind="click: $parent.startEdit, enable: $parent.canEdit">{{ _('Edit') }}</button>
+                <button class="btn btn-mini" data-bind="visible: source === 'manual' && detected, click: $parent.useDetected, enable: $parent.canEdit"
+                    title="{{ _('Use the version the printer reports') }}">{{ _('Use detected') }}</button>
+                <button class="btn btn-mini" data-bind="visible: alert, click: $parent.dismiss, enable: $parent.canEdit">{{ _("Don't remind me") }}</button>
+                <button class="btn btn-mini" data-bind="visible: dismissed && !alert, click: $parent.undismiss, enable: $parent.canEdit">{{ _('Remind me again') }}</button>
+            </td>
+            <!-- /ko -->
+
+            <!-- ko if: editing -->
+            <td colspan="2">
+                <form class="form-inline" data-bind="submit: $parent.saveEdit">
+                    <select class="input-small" data-bind="value: editFirmware">
+                        <option value="marlin">Marlin</option>
+                        <option value="other">{{ _('Not Marlin') }}</option>
+                        <option value="unknown">{{ _('Unknown') }}</option>
+                    </select>
+                    <input type="text" class="input-medium" placeholder="2.1.2.5" list="marlin-tags"
+                        data-bind="textInput: editVersion, visible: editFirmware() === 'marlin'">
+                    <span data-bind="visible: editFirmware() === 'marlin' && $parent.isDevVersion(editVersion())">
+                        <input type="date" class="input-medium" title="{{ _('Build date of the development build') }}" data-bind="value: editBuildDate">
+                        <div class="text-warning"><small>{{ _('A development build is not a tested release. Enter its build date so newer releases can be recognized.') }}</small></div>
+                    </span>
+                    <div class="text-error" data-bind="visible: editError, text: editError"></div>
+                </form>
+            </td>
+            <td class="marlin-actions">
+                <button class="btn btn-mini btn-primary" data-bind="click: $parent.saveEdit">{{ _('Save') }}</button>
+                <button class="btn btn-mini" data-bind="click: $parent.cancelEdit">{{ _('Cancel') }}</button>
+            </td>
+            <!-- /ko -->
+        </tr>
+    </tbody>
+</table>
+
+<datalist id="marlin-tags" data-bind="foreach: versionChoices">
+    <option data-bind="attr: { value: value, label: label || null }"></option>
+</datalist>
+
+<p class="muted"><small>
+    {{ _('Versions are read from the printer (M115) when OctoPrint connects to it, and credited to the printer profile selected for that connection. A version entered here is kept even if the printer reports another one. Development (bugfix) builds are compared by build date.') }}
+</small></p>
+
+<h4>{{ _('Options') }}</h4>
+<form class="form-horizontal" data-bind="with: pluginSettings">
+    <div class="control-group">
+        <label class="control-label">{{ _('Check for releases every') }}</label>
+        <div class="controls">
+            <div class="input-append">
+                <input type="number" min="1" max="720" class="input-mini" data-bind="value: check_interval_hours">
+                <span class="add-on">{{ _('hours') }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="control-group">
+        <div class="controls">
+            <label class="checkbox">
+                <input type="checkbox" data-bind="checked: include_prereleases"> {{ _('Include prereleases (betas)') }}
+            </label>
+        </div>
+    </div>
+</form>

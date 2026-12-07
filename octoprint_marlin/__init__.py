@@ -5,37 +5,83 @@ OctoPrint-Marlin
 Tracks which Marlin version each printer (OctoPrint printer profile) runs and tells the user
 when a newer Marlin release is available for it. See docs/ROADMAP.md for the plan.
 
-This is the project skeleton: it registers the plugin, its settings and UI assets, and logs the
-firmware info OctoPrint reads from M115 so the detection path can be developed against it.
+  versions.py   version parsing, M115 interpretation, "what's newer for this printer"
+  releases.py   GitHub release list, cached in the plugin data folder
+  printers.py   per-profile records (firmware, version, detection, dismissed alerts)
 """
 
+import os
+import threading
+
+import flask
 import octoprint.plugin
+from octoprint.access.permissions import Permissions
+from octoprint.events import Events
+from octoprint.util import RepeatedTimer
+
+from .printers import FIRMWARE_TYPES, PrinterStore
+from .releases import ReleaseCache
+from .versions import parse_firmware_name, parse_releases, parse_version, release_info, summarize
+
+TIMER_INTERVAL_SECS = 15 * 60  # how often to see whether a release check is due
 
 
 class MarlinPlugin(
     octoprint.plugin.StartupPlugin,
+    octoprint.plugin.ShutdownPlugin,
     octoprint.plugin.SettingsPlugin,
     octoprint.plugin.AssetPlugin,
     octoprint.plugin.TemplatePlugin,
+    octoprint.plugin.EventHandlerPlugin,
+    octoprint.plugin.SimpleApiPlugin,
 ):
-    ##~~ StartupPlugin
+    def __init__(self):
+        self._store = None
+        self._cache = None
+        self._timer = None
+        self._check_lock = threading.Lock()
+
+    ##~~ StartupPlugin / ShutdownPlugin
 
     def on_after_startup(self):
-        self._logger.info("Marlin plugin %s loaded", self._plugin_version)
+        folder = self.get_plugin_data_folder()
+        self._store = PrinterStore(os.path.join(folder, "printers.json"), logger=self._logger)
+        self._cache = ReleaseCache(os.path.join(folder, "releases.json"), logger=self._logger)
+        self._timer = RepeatedTimer(TIMER_INTERVAL_SECS, self._check_if_due, run_first=True, daemon=True)
+        self._timer.start()
+        self._logger.info(
+            "Marlin plugin %s loaded: %d printer record(s), %d cached release(s)",
+            self._plugin_version,
+            len(self._store.all()),
+            len(self._cache.releases),
+        )
+
+    def on_shutdown(self):
+        if self._timer:
+            self._timer.cancel()
 
     ##~~ SettingsPlugin
 
     def get_settings_defaults(self):
-        # Schema planned in docs/ROADMAP.md ("Settings"). Bump get_settings_version() and add
-        # on_settings_migrate() whenever a stored key changes shape.
+        # Bump get_settings_version() and add on_settings_migrate() whenever a stored key changes shape.
+        # Per-printer records are not settings: see printers.py.
         return {
-            "printers": {},  # printer profile id -> per-printer record
             "check_interval_hours": 24,
             "include_prereleases": False,
         }
 
     def get_settings_version(self):
         return 1
+
+    def on_settings_save(self, data):
+        if "check_interval_hours" in data:
+            try:
+                data["check_interval_hours"] = min(720, max(1, int(data["check_interval_hours"])))
+            except (TypeError, ValueError):
+                del data["check_interval_hours"]
+        result = octoprint.plugin.SettingsPlugin.on_settings_save(self, data)
+        self._push_state()  # include_prereleases changes what is offered
+        return result
 
     ##~~ AssetPlugin
 
@@ -54,18 +100,158 @@ class MarlinPlugin(
     def is_template_autoescaped(self):
         return True
 
-    ##~~ octoprint.comm.protocol.firmware.info hook
+    ##~~ EventHandlerPlugin
 
-    def on_firmware_info(self, comm_instance, firmware_name, firmware_data, *args, **kwargs):
-        # Called after OctoPrint parses the M115 reply. firmware_data is the parsed key/value
-        # dict (FIRMWARE_NAME, SOURCE_CODE_URL, MACHINE_TYPE, UUID, ...).
+    def on_event(self, event, payload):
+        if self._store is None:
+            return
+        if event == Events.FIRMWARE_DATA:
+            # Fired by OctoPrint 1.x and 2.x after parsing the M115 reply: {"name": ..., "data": {...}}
+            payload = payload or {}
+            name, data = payload.get("name"), payload.get("data") or {}
+            profile_id = self._current_profile_id()
+            parsed = parse_firmware_name(name, data)
+            rec = self._store.record_detection(profile_id, parsed, data)
+            self._logger.info(
+                "Profile %r reports %r: firmware=%s version=%s vendor=%s (recorded as %s %s, source %s)",
+                profile_id, name, parsed["firmware"], parsed["version"], parsed["vendor"],
+                rec["firmware"], rec["version"], rec["source"],
+            )
+            self._push_state()
+        elif event == Events.PRINTER_PROFILE_DELETED:
+            self._store.remove((payload or {}).get("identifier"))
+            self._push_state()
+        elif event in (
+            Events.PRINTER_PROFILE_ADDED,
+            Events.PRINTER_PROFILE_MODIFIED,
+            Events.CONNECTED,
+            Events.DISCONNECTED,
+        ):
+            self._push_state()
+
+    ##~~ SimpleApiPlugin
+
+    def get_api_commands(self):
+        return {
+            "set_version": ["profile", "firmware"],  # + optional "version", "build_date"
+            "use_detected": ["profile"],
+            "dismiss": ["profile"],  # + "tag"; empty/missing tag clears
+            "check_now": [],
+        }
+
+    def is_api_protected(self):
+        return True
+
+    def on_api_get(self, request):
+        if not Permissions.STATUS.can():
+            flask.abort(403)
+        return flask.jsonify(self._state())
+
+    def on_api_command(self, command, data):
+        if not Permissions.SETTINGS.can():
+            flask.abort(403)
+
+        if command == "check_now":
+            self._check_releases(force=True)
+            return flask.jsonify(self._state())
+
+        profile_id = data.get("profile")
+        if profile_id not in self._printer_profile_manager.get_all():
+            flask.abort(400, description="Unknown printer profile")
+
+        if command == "set_version":
+            firmware = data.get("firmware")
+            version = (data.get("version") or "").strip() or None
+            if firmware not in FIRMWARE_TYPES:
+                flask.abort(400, description="Unknown firmware type")
+            if firmware == "marlin" and version and not parse_version(version):
+                flask.abort(400, description="Not a Marlin version: " + version)
+            self._store.set_manual(profile_id, firmware, version, data.get("build_date"))
+        elif command == "use_detected":
+            self._store.use_detected(profile_id)
+        elif command == "dismiss":
+            self._store.dismiss(profile_id, data.get("tag"))
+
+        self._push_state()
+        return flask.jsonify(self._state())
+
+    ##~~ Release checks
+
+    def _check_if_due(self):
+        hours = max(1, self._settings.get_int(["check_interval_hours"]) or 24)
+        if self._cache.is_stale(hours * 3600):
+            self._check_releases()
+
+    def _check_releases(self, force=False):
+        if not self._check_lock.acquire(False):
+            return  # a check is already running
+        try:
+            if force:
+                self._cache.data["etag"] = None  # full fetch, not a conditional one
+            changed = self._cache.refresh()
+            self._logger.info(
+                "Checked Marlin releases: %d release(s)%s%s",
+                len(self._cache.releases),
+                ", changed" if changed else "",
+                ", error: " + self._cache.error if self._cache.error else "",
+            )
+        finally:
+            self._check_lock.release()
+        self._push_state()
+
+    ##~~ State for the UI
+
+    def _current_profile_id(self):
         profile = self._printer_profile_manager.get_current_or_default()
-        self._logger.info(
-            "Firmware info for profile %r: name=%r data=%r",
-            profile.get("id"),
-            firmware_name,
-            firmware_data,
-        )
+        return profile["id"] if profile else "_default"
+
+    def _state(self):
+        include_pre = self._settings.get_boolean(["include_prereleases"])
+        releases = parse_releases(self._cache.releases) if self._cache else []
+        # OctoPrint falls back to the default profile when nothing is connected, so only flag a
+        # profile as connected when a printer really is
+        connected_id = None if self._printer.is_closed_or_error() else self._current_profile_id()
+
+        printers = []
+        records = self._store.all() if self._store else {}
+        for pid, profile in sorted(
+            self._printer_profile_manager.get_all().items(), key=lambda kv: (kv[1].get("name") or kv[0]).lower()
+        ):
+            rec = self._store.get(pid) if self._store else {}
+            entry = dict(rec)
+            entry.update(
+                {
+                    "id": pid,
+                    "name": profile.get("name") or pid,
+                    "model": profile.get("model") or "",
+                    "connected": pid == connected_id,
+                    "known": pid in records,
+                }
+            )
+            entry.update(summarize(rec, releases, include_prereleases=include_pre))
+            printers.append(entry)
+
+        pool = [r for r in releases if include_pre or not r["prerelease"]]
+        stable = [r for r in releases if not r["prerelease"]]
+        return {
+            "printers": printers,
+            "releases": {
+                "count": len(releases),
+                "fetched": self._cache.fetched if self._cache else 0,
+                "error": self._cache.error if self._cache else None,
+                "latest": release_info(pool[0]) if pool else None,
+                "tags": [r["tag"] for r in pool[:40]],  # suggestions for manual entry
+                # The development head of the newest release line (bugfix-2.1.x). Offered as a
+                # version choice with a warning; never as an update, since it isn't a release.
+                "development": "bugfix-{}.{}.x".format(*stable[0]["version"].parts[:2]) if stable else None,
+            },
+        }
+
+    def _push_state(self):
+        try:
+            self._plugin_manager.send_plugin_message(self._identifier, {"type": "state", "state": self._state()})
+        except Exception:
+            self._logger.exception("Could not send the plugin state to clients")
 
     ##~~ Software Update hook
 
@@ -93,6 +279,5 @@ def __plugin_load__():
 
     global __plugin_hooks__
     __plugin_hooks__ = {
-        "octoprint.comm.protocol.firmware.info": __plugin_implementation__.on_firmware_info,
         "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information,
     }
