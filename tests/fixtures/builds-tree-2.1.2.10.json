@@ -1,0 +1,405 @@
+{
+"truncated": false,
+"tree": [
+{
+"path": "LICENSE",
+"type": "blob",
+"size": 35149
+},
+{
+"path": "README.md",
+"type": "blob",
+"size": 728
+},
+{
+"path": "builds/3DFabXYZ/Migbot",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/3DFabXYZ/Migbot/config.ini",
+"type": "blob",
+"size": 19174
+},
+{
+"path": "builds/3DFabXYZ/Migbot/mega2560",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/3DFabXYZ/Migbot/mega2560/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 81
+},
+{
+"path": "builds/3DFabXYZ/Migbot/mega2560/firmware.zip",
+"type": "blob",
+"size": 159776
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer/project.bin.sha256.txt",
+"type": "blob",
+"size": 78
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer/project.zip",
+"type": "blob",
+"size": 133524
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer_maple/project.bin.sha256.txt",
+"type": "blob",
+"size": 78
+},
+{
+"path": "builds/Alfawise/U20/STM32F103VE_longer_maple/project.zip",
+"type": "blob",
+"size": 148973
+},
+{
+"path": "builds/Alfawise/U20/config.ini",
+"type": "blob",
+"size": 18504
+},
+{
+"path": "builds/BQ/Hephestos_2/config.ini",
+"type": "blob",
+"size": 14745
+},
+{
+"path": "builds/BQ/Hephestos_2/mega2560ext",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/BQ/Hephestos_2/mega2560ext/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 80
+},
+{
+"path": "builds/BQ/Hephestos_2/mega2560ext/firmware.zip",
+"type": "blob",
+"size": 137907
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 114
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt/firmware.zip",
+"type": "blob",
+"size": 119293
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 114
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB/firmware.zip",
+"type": "blob",
+"size": 123908
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB_maple/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 114
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_USB_maple/firmware.zip",
+"type": "blob",
+"size": 139730
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_maple/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 114
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/STM32F103RC_btt_maple/firmware.zip",
+"type": "blob",
+"size": 132807
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/config.ini",
+"type": "blob",
+"size": 18966
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RC_creality",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RC_creality/firmware-20261122-164201.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RC_creality/firmware-20261122-164201.zip",
+"type": "blob",
+"size": 124179
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality/firmware-20261122-164118.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality/firmware-20261122-164118.zip",
+"type": "blob",
+"size": 124178
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality_maple/firmware-20261122-164215.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/STM32F103RE_creality_maple/firmware-20261122-164215.zip",
+"type": "blob",
+"size": 142091
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/marlin_config.json",
+"type": "blob",
+"size": 10468
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality/firmware-20261122-164259.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality/firmware-20261122-164259.zip",
+"type": "blob",
+"size": 132067
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_jlink",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_jlink/firmware-20261122-164428.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_jlink/firmware-20261122-164428.zip",
+"type": "blob",
+"size": 132069
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_nobootloader",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_nobootloader/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_nobootloader/firmware.zip",
+"type": "blob",
+"size": 132031
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_stlink",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_stlink/firmware-20261122-164513.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F401RC_creality_stlink/firmware-20261122-164513.zip",
+"type": "blob",
+"size": 132069
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/marlin_config.json",
+"type": "blob",
+"size": 11959
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RC_creality",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RC_creality/firmware-20261122-164620.bin.sha256.txt",
+"type": "blob",
+"size": 89
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RC_creality/firmware-20261122-164620.zip",
+"type": "blob",
+"size": 105924
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality/firmware-20261122-164551.bin.sha256.txt",
+"type": "blob",
+"size": 89
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality/firmware-20261122-164551.zip",
+"type": "blob",
+"size": 105922
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality_maple/firmware-20261122-164631.bin.sha256.txt",
+"type": "blob",
+"size": 89
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/STM32F103RE_creality_maple/firmware-20261122-164631.zip",
+"type": "blob",
+"size": 123162
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/config.ini",
+"type": "blob",
+"size": 15197
+},
+{
+"path": "builds/Kingroon/KP3S/config.ini",
+"type": "blob",
+"size": 15512
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2/Robin_nano35.bin.sha256.txt",
+"type": "blob",
+"size": 79
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2/Robin_nano35.zip",
+"type": "blob",
+"size": 134518
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_maple",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_maple/Robin_nano35.bin.sha256.txt",
+"type": "blob",
+"size": 79
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_maple/Robin_nano35.zip",
+"type": "blob",
+"size": 151410
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_usbmod",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_usbmod/Robin_nano35.bin.sha256.txt",
+"type": "blob",
+"size": 79
+},
+{
+"path": "builds/Kingroon/KP3S/mks_robin_nano_v1v2_usbmod/Robin_nano35.zip",
+"type": "blob",
+"size": 141955
+},
+{
+"path": "builds/Sovol/SV-03/config.ini",
+"type": "blob",
+"size": 18688
+},
+{
+"path": "builds/Sovol/SV-03/mega2560",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Sovol/SV-03/mega2560/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 77
+},
+{
+"path": "builds/Sovol/SV-03/mega2560/firmware.zip",
+"type": "blob",
+"size": 193050
+}
+]
+}

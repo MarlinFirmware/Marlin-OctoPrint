@@ -1,0 +1,170 @@
+{
+"truncated": false,
+"tree": [
+{
+"path": "LICENSE",
+"type": "blob",
+"size": 35149
+},
+{
+"path": "README.md",
+"type": "blob",
+"size": 722
+},
+{
+"path": "builds/3DFabXYZ/Migbot",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/3DFabXYZ/Migbot/config.ini",
+"type": "blob",
+"size": 20133
+},
+{
+"path": "builds/3DFabXYZ/Migbot/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 81
+},
+{
+"path": "builds/3DFabXYZ/Migbot/firmware.zip",
+"type": "blob",
+"size": 159710
+},
+{
+"path": "builds/Alfawise/U20/config.ini",
+"type": "blob",
+"size": 19407
+},
+{
+"path": "builds/Alfawise/U20/project.bin.sha256.txt",
+"type": "blob",
+"size": 78
+},
+{
+"path": "builds/Alfawise/U20/project.zip",
+"type": "blob",
+"size": 133424
+},
+{
+"path": "builds/BQ/Hephestos_2/config.ini",
+"type": "blob",
+"size": 15609
+},
+{
+"path": "builds/BQ/Hephestos_2/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 80
+},
+{
+"path": "builds/BQ/Hephestos_2/firmware.zip",
+"type": "blob",
+"size": 137992
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/config.ini",
+"type": "blob",
+"size": 19838
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/firmware.bin.sha256.txt",
+"type": "blob",
+"size": 114
+},
+{
+"path": "builds/Creality/Ender-3 Pro/BigTreeTech SKR Mini E3 1.2/firmware.zip",
+"type": "blob",
+"size": 119142
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/config.ini",
+"type": "blob",
+"size": 20100
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/firmware-20241118-205342.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F1/firmware-20241118-205342.zip",
+"type": "blob",
+"size": 124154
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F4_UPDATE",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/STM32F4_UPDATE/firmware-20241118-205401.zip",
+"type": "blob",
+"size": 131975
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/config.ini",
+"type": "blob",
+"size": 22538
+},
+{
+"path": "builds/Creality/Ender-3 S1/STM32F4/firmware-20241118-205401.bin.sha256.txt",
+"type": "blob",
+"size": 93
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/config.ini",
+"type": "blob",
+"size": 16047
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/firmware-20241118-205519.bin.sha256.txt",
+"type": "blob",
+"size": 89
+},
+{
+"path": "builds/Creality/Ender-3 V2 Neo/firmware-20241118-205519.zip",
+"type": "blob",
+"size": 105837
+},
+{
+"path": "builds/Simulator/config.ini",
+"type": "blob",
+"size": 19234
+},
+{
+"path": "builds/Simulator/macOS-ARM64",
+"type": "tree",
+"size": null
+},
+{
+"path": "builds/Simulator/macOS-ARM64/MarlinSimulator.zip",
+"type": "blob",
+"size": 1546669
+},
+{
+"path": "builds/Sovol/SV-03/config.ini",
+"type": "blob",
+"size": 19748
+},
+{
+"path": "builds/Sovol/SV-03/firmware.hex.sha256.txt",
+"type": "blob",
+"size": 77
+},
+{
+"path": "builds/Sovol/SV-03/firmware.zip",
+"type": "blob",
+"size": 193008
+}
+]
+}
