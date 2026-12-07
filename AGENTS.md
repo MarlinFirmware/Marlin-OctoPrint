@@ -30,8 +30,9 @@ All commands run from the repo root; `task` may be `uvx --from go-task-bin task`
    `mh-octo_octoprint`). The repo is mounted at `/plugin-src` and installed editable on first start.
 2. Python changes: `task dev:restart`. Metadata/entry-point changes in `pyproject.toml`:
    `task dev:reinstall`. JS/templates: reload the browser (bundling and caching are off).
-3. `task test` runs pytest in the container (tests import OctoPrint). Pure-logic modules should stay
-   importable without OctoPrint so their tests also run with plain `pytest` on the host.
+3. `task test` runs pytest in the container (all tests). Plain `pytest` on the host runs the pure
+   modules' tests and skips the OctoPrint one. Keep versions/releases/printers free of OctoPrint
+   imports (and of imports between each other's package paths) so this keeps working.
 4. Check behaviour through OctoPrint's REST API with the API key from the container's
    `/octoprint/octoprint/config.yaml` (`api.key`), e.g. `POST /api/connection` with
    `{"command":"connect","port":"VIRTUAL"}`, then read `/octoprint/octoprint/logs/octoprint.log`.
