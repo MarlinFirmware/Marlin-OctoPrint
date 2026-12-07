@@ -135,4 +135,11 @@
             </label>
         </div>
     </div>
+    <div class="control-group">
+        <label class="control-label">{{ _('avrdude path') }}</label>
+        <div class="controls">
+            <input type="text" class="input-xlarge" placeholder="avrdude" data-bind="value: avrdude_path">
+            <span class="help-block"><small>{{ _('For flashing AVR boards. Leave empty to use the avrdude installed on this system (e.g. sudo apt install avrdude).') }}</small></span>
+        </div>
+    </div>
 </form>

@@ -92,6 +92,18 @@ def test_remove(store):
     assert store.all() == {}
 
 
+def test_build_and_firmware(store):
+    build = {"branch": "release-2.1.3", "config": "Sovol/SV-03", "env": "mega2560"}
+    store.set_build("p", build)
+    store.set_download("p", dict(build, name="firmware.hex"))
+    assert store.get("p")["download"]["name"] == "firmware.hex"
+    assert store.get("p")["firmware"] == "unknown"  # the firmware type is a different field
+    store.set_build("p", dict(build))  # same build again: download kept
+    assert store.get("p")["download"] is not None
+    store.set_build("p", dict(build, env="mega1280"))  # another build: stale download dropped
+    assert store.get("p")["download"] is None and store.get("p")["build"]["env"] == "mega1280"
+
+
 # ~~ summarize
 
 

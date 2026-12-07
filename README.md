@@ -5,13 +5,24 @@ An [OctoPrint](https://octoprint.org) plugin for printers running [Marlin](https
 It records which Marlin version each of your printers (printer profiles) runs, read automatically
 from the printer when OctoPrint connects or entered by hand, and notifies you when a newer Marlin
 release is available for it: the newest in the printer's own release line and the newest overall.
-Development (`bugfix-2.1.x`) builds are tracked by build date. Later releases will help manage
-configurations and build and install firmware. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Development (`bugfix-2.1.x`) builds are tracked by build date.
 
-**Status:** in development. Works on OctoPrint 1.11 and 2.0; not yet published.
+The **Marlin** tab gets firmware for a printer from
+[MarlinBuilds](https://github.com/MarlinFirmware/MarlinBuilds), the Marlin project's prebuilt
+firmware for its example configurations: it suggests builds matching the name the printer reports,
+downloads the one you pick (checksum verified), and installs it: flashed over USB with avrdude
+for AVR boards, or saved with the exact file name to copy to the SD card for boards that update
+from SD. More install methods and building from source with PlatformIO are next.
 
-Settings > Marlin lists your printers and the updates for each; the release check interval and
-whether to include prereleases are set there too.
+Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+**Status:** in development, not yet published. Version tracking is tested on OctoPrint 1.11 and
+2.0; the firmware features on 2.0, without real hardware so far.
+
+Settings > Marlin lists your printers and the updates for each; the release check interval,
+whether to include prereleases, and the avrdude path are set there too.
+
+Flashing AVR boards needs avrdude on the OctoPrint host (`sudo apt install avrdude` on OctoPi).
 
 ## Setup
 

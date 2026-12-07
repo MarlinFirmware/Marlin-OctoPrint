@@ -20,9 +20,12 @@ def test_plugin_load():
 
 def test_settings_defaults():
     defaults = octoprint_marlin.MarlinPlugin().get_settings_defaults()
-    assert defaults == {"check_interval_hours": 24, "include_prereleases": False}
+    assert defaults == {"check_interval_hours": 24, "include_prereleases": False, "avrdude_path": ""}
 
 
 def test_api_commands():
     commands = octoprint_marlin.MarlinPlugin().get_api_commands()
-    assert set(commands) == {"set_version", "use_detected", "dismiss", "check_now"}
+    assert set(commands) == {
+        "set_version", "use_detected", "dismiss", "check_now",
+        "builds_releases", "builds_list", "builds_suggest", "select_build", "clear_build", "download", "flash",
+    }

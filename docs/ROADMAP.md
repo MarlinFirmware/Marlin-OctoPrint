@@ -1,7 +1,8 @@
 # OctoPrint-Marlin roadmap
 
-Status: phase 1 implemented (version per printer, release alerts), tested on OctoPrint 2.0.2 and
-1.11.8 in Docker with the virtual printer. Not yet tried with a real USB printer or the simulator.
+Status: phase 1 done (version per printer, release alerts). Phase 2 in progress: MarlinBuilds
+downloads, avrdude flashing and SD-card install done; more install methods and PlatformIO builds next.
+Tested on OctoPrint 2.0.2 (and phase 1 on 1.11.8) in Docker; not yet with real hardware.
 
 ## Phase 1: Marlin version per printer, new-release alerts (done)
 
@@ -121,24 +122,87 @@ Prereleases only when `include_prereleases` is on; a final release always beats 
 - Still to do: MarlinSimUI (`socket://host.docker.internal:8199`) for a real Marlin M115, a real
   USB printer, OctoPi on a Raspberry Pi.
 
-## Phase 2: configuration management
+## Phase 2: firmware: MarlinBuilds, flashing, building (in progress)
+
+The plugin takes over what OctoPrint-Marlin-Flasher (Renaud11232, MIT) does, and adds prebuilt
+firmware from MarlinBuilds. Decisions (2026-12-06), replacing the earlier plan to rely on
+OctoPrint-FirmwareUpdater for installs:
+
+- Flashing is done by this plugin, in stages: avrdude for AVR boards over the printer's USB, then
+  SD-card boards, then stm32flash / DFU / USB-drive boards.
+- Building from source uses PlatformIO only (Marlin 2.x builds with it for every board);
+  Marlin-Flasher's arduino-cli path is dropped.
+- Order: MarlinBuilds browser + matching + download, avrdude, SD-card install, PlatformIO build.
+
+Code: `builds.py` (catalog, config parsing, matching, download), `flashing.py` (methods, avrdude
+command, tool runner), `installer.py` (OctoPrint glue, jobs), the **Marlin** tab
+(`templates/marlin_tab.jinja2`), `GET /plugin/marlin/firmware/<profile>` (the downloaded file).
+
+### MarlinBuilds (done)
+
+- One branch per release (`release-2.1.3`, ... back to `release-2.1.2.5`). Layout:
+  `builds/<Vendor>/<Model>[/<Variant>...]/` holds the config file (`Config.h`, `config.ini` in
+  2.1.2.10 and older, `marlin_config.json` in one 2.1.3 config), with one folder per PlatformIO env
+  below it holding `<name>.zip` + `<stem>.bin|hex.sha256.txt`. 2.1.2.5 has no env folders.
+- No index file: one `git/trees/<head sha>?recursive=1` API request per release (about 3,700
+  entries for 2.1.3, not truncated), cached per branch head; the branch list is re-read every 6 h.
+  Files come from raw.githubusercontent.com (not rate-limited like the API).
+- Each zip holds one binary whose name the bootloader needs (`firmware.bin`, `Robin_nano35.bin`,
+  `firmware-<date>.bin` for boards that want a new name each time); the name is kept. The
+  published SHA-256 is of that binary (checked: it is not of the zip) and is verified on download.
+- Repeated full rebuilds left several dated zips in 80 of 2.1.3's env folders; the newest is used.
+- Matching: M115 `MACHINE_TYPE` (= `CUSTOM_MACHINE_NAME`) against vendor/model folder names; an
+  exact match is labeled "match", others "possible match" (e.g. "CR-10 SE", which has no build,
+  scores 85 against CR-10S). The chosen build shows its own `CUSTOM_MACHINE_NAME` and
+  `MOTHERBOARD`, with a warning when the name differs from what the printer reports.
+- The user picks the env (chip): several are offered when a board shipped with different chips
+  (STM32F103RC / RE). M115 doesn't report the board or chip, so this can't be automatic.
+
+### Install methods
+
+- **avrdude (done)**: AVR envs with a `.hex` (`AVR_ENVS` in `flashing.py`: mcu, programmer and baud
+  from Marlin `ini/avr.ini` and platform-atmelavr board files). Same flags as PlatformIO
+  (`-D`, verify on). Disconnects the printer, flashes, waits 3 s, reconnects with the same port,
+  baud and profile; M115 then records the new version by itself. Requires the printer connected
+  through a real serial port (not VIRTUAL or socket://), not printing; one flash at a time.
+  avrdude comes from PATH or Settings > Marlin (`avrdude_path`); not bundled.
+- **SD card (done: manual copy)**: the browser saves the binary under its exact name, with steps.
+- Next: Marlin binary file transfer to the printer's SD card when M115 reports
+  `Cap:BINARY_FILE_TRANSFER:1` (few example configs enable it); stm32flash, DFU (dfu-util), and
+  USB-drive boards (`*_usb_flash_drive*` envs, LPC176x); `at90usb1286_*` (Teensy/DFU) AVR envs.
+- Gap: flashing needs a connection with the printer's profile. A board with broken firmware may
+  never connect, so add "flash on port ..." for a disconnected printer.
+
+### PlatformIO build (next)
+
+- Install PlatformIO Core into a venv in the plugin data folder (like Marlin-Flasher), build a
+  Marlin source tree for the chosen env, then install with the methods above (`pio run -t upload`
+  for boards PlatformIO can upload to). Raspberry Pi: check toolchain availability, disk and RAM.
+- Source: a Marlin release + the matching MarlinFirmware/Configurations config, or an uploaded
+  project zip (Marlin-Flasher parity). Builds take long on a Pi; MarlinWebBuild is the faster
+  route for custom configs (download needs no login).
+
+### Testing
+
+- Host pytest: `builds.py` (recorded trees of 2.1.3 / 2.1.2.10 / 2.1.2.5 trimmed to a few vendors,
+  one config file of each kind), `flashing.py` (with a fake tool script).
+- Dev OctoPrint: `dev/fake_marlin.py` (a Marlin-like printer on a pty, `/tmp/ttyFAKEMARLIN`) and
+  `dev/fake_avrdude.py` (set as `avrdude_path`; "flashes" a new version the fake printer then
+  reports). Tested: real 2.1.3 downloads (AVR and STM32, checksums verified), the flash flow
+  end to end, failure and refusal paths, the UI flow.
+- Not tested: a real board (avrdude against a real bootloader), OctoPi.
+
+## Phase 3: configuration management
 
 - Get the printer's configuration: user upload of `Configuration.h`/`Configuration_adv.h`/
   `config.ini`, or from the firmware where it embeds it (`CONFIGURATION_EMBEDDING`).
 - Migrate a configuration to the target release with Marlin's migration tooling (shared with
   MarlinWebBuild, oldest supported source version 2.0.0).
-- Offer the matching example configuration from MarlinFirmware/Configurations for the machine.
-
-## Phase 3: build and install
-
-- Build with PlatformIO on the OctoPrint host (Raspberry Pi: check toolchain availability and disk/
-  RAM for each target platform), or fetch a build from MarlinWebBuild (no login needed to download).
-- Install: SD-card copy or flashing. Earlier decision: rely on OctoPrint-FirmwareUpdater
-  (avrdude, bossac, stm32flash, SD copy) rather than writing a flasher.
-- Prior art to read first: OctoPrint-FirmwareUpdater, Marlin Flasher (`marlin_flasher`).
+- Build it (phase 2) and install it.
 
 ## Open questions
 
 - Minimum OctoPrint / Python: currently `>=3.7` (OctoPi 0.18). Raise to 3.9 if that is too limiting.
 - Should "newest stable" be suggested for vendor builds at all, or only same-line updates?
 - Publish under plugins.octoprint.org once phase 1 works (`extras/marlin.md` is the listing stub).
+- Bundle avrdude (e.g. PlatformIO's tool-avrdude package) or keep asking users to install it?

@@ -1,0 +1,140 @@
+<div class="marlin-tab">
+    <form class="form-inline marlin-printer-pick">
+        <label>{{ _('Printer') }}
+            <select data-bind="options: printers, optionsText: 'name', optionsValue: 'id', value: pickPrinter, valueAllowUnset: true"></select>
+        </label>
+        <!-- ko with: selected -->
+        <span class="label label-success" data-bind="visible: connected">{{ _('connected') }}</span>
+        <span data-bind="text: $root.firmwareText($data)"></span>
+        <small class="muted" data-bind="visible: detected && detected.machine_type">
+            ({{ _('reports') }} <span data-bind="text: detected && detected.machine_type"></span>)
+        </small>
+        <!-- /ko -->
+    </form>
+
+    <!-- ko with: selected -->
+
+    <!-- ~~ Chosen build -->
+    <div class="well well-small" data-bind="visible: build">
+        <!-- ko if: build -->
+        <h4>{{ _('Firmware for this printer') }}</h4>
+        <table class="table table-condensed marlin-build">
+            <tr><th>{{ _('Marlin') }}</th><td data-bind="text: build.release"></td></tr>
+            <tr><th>{{ _('Configuration') }}</th><td data-bind="text: build.config"></td></tr>
+            <tr><th>{{ _('Build environment') }}</th><td data-bind="text: build.env || $root.txt.unnamed"></td></tr>
+            <!-- ko if: build.summary -->
+            <tr><th>{{ _('Board') }}</th><td data-bind="text: build.summary.motherboard"></td></tr>
+            <tr><th>{{ _('Machine name') }}</th><td>
+                <span data-bind="text: build.summary.machine_name || '-'"></span>
+                <div class="text-warning" data-bind="visible: $root.nameMismatch($data)">
+                    <small>{{ _('The printer reports a different name. Check that this is the right build before installing it.') }}</small>
+                </div>
+            </td></tr>
+            <!-- /ko -->
+        </table>
+        <button class="btn btn-primary" data-bind="click: $root.download, enable: $root.canEdit() && !$root.busy($data)">
+            <i class="fa fa-download"></i> <span data-bind="text: download ? $root.txt.downloadAgain : $root.txt.download"></span>
+        </button>
+        <button class="btn" data-bind="click: $root.clearBuild, enable: $root.canEdit() && !$root.busy($data)">{{ _('Choose another build') }}</button>
+        <!-- /ko -->
+    </div>
+
+    <!-- ~~ Downloaded file and how to install it -->
+    <!-- ko if: download -->
+    <div class="well well-small">
+        <h4>{{ _('Install') }}</h4>
+        <p>
+            <code data-bind="text: download.name"></code>
+            <small class="muted">
+                <span data-bind="text: $root.formatSize(download.size)"></span>,
+                <span data-bind="text: download.verified ? $root.txt.verified : $root.txt.noChecksum"></span>
+            </small>
+        </p>
+
+        <!-- ko if: methods.indexOf('avrdude') >= 0 -->
+        <p>{{ _('This board is flashed through its USB connection with avrdude. OctoPrint disconnects from the printer, flashes it, and reconnects.') }}</p>
+        <button class="btn btn-danger" data-bind="click: $root.flashAvrdude, enable: $root.canEdit() && connected && !$root.busy($data)">
+            <i class="fa fa-bolt"></i> {{ _('Flash over USB') }}
+        </button>
+        <span class="muted" data-bind="visible: !connected && !$root.busy($data)"><small>{{ _('Connect to this printer first.') }}</small></span>
+        <!-- /ko -->
+
+        <!-- ko if: methods.indexOf('sdcard') >= 0 -->
+        <p>{{ _('This board installs firmware from its SD card when it starts up:') }}</p>
+        <ol>
+            <li><a class="btn btn-small" data-bind="attr: { href: $root.firmwareUrl($data) }"><i class="fa fa-save"></i> {{ _('Save the file') }}</a>
+                {{ _('to your computer. Keep its name exactly as it is:') }} <code data-bind="text: download.name"></code></li>
+            <li>{{ _("Copy it to the top folder of the printer's SD card (FAT32).") }}</li>
+            <li>{{ _('Put the card in the printer and turn it off and on. The update takes a few seconds; many boards rename the file afterwards.') }}</li>
+        </ol>
+        <!-- /ko -->
+
+        <p class="text-warning" data-bind="visible: methods.length === 0">
+            <small>{{ _("This plugin can't install this build yet. Save the file and install it the way your board's documentation describes.") }}</small>
+            <a data-bind="attr: { href: $root.firmwareUrl($data) }">{{ _('Save the file') }}</a>
+        </p>
+    </div>
+    <!-- /ko -->
+
+    <!-- ~~ Progress -->
+    <!-- ko with: $root.jobFor($data) -->
+    <div class="alert" data-bind="css: { 'alert-info': running, 'alert-success': !running && ok, 'alert-error': !running && ok === false }">
+        <i class="fa fa-spinner fa-spin" data-bind="visible: running"></i>
+        <span data-bind="text: message"></span>
+    </div>
+    <pre class="marlin-log" data-bind="visible: log.length, text: log.join('\n')"></pre>
+    <!-- /ko -->
+
+    <!-- ~~ Build picker -->
+    <div data-bind="visible: !build">
+        <h4>{{ _('Get firmware from MarlinBuilds') }}</h4>
+        <p class="muted"><small>{{ _('Prebuilt Marlin for the example configurations, built by the Marlin project.') }}
+            <a href="https://github.com/MarlinFirmware/MarlinBuilds" target="_blank" rel="noopener noreferrer">MarlinBuilds</a></small></p>
+
+        <form class="form-inline">
+            <label>{{ _('Marlin release') }}
+                <select class="input-medium" data-bind="options: $root.fwReleaseChoices, optionsText: 'release', optionsValue: 'branch', value: $root.fwBranch"></select>
+            </label>
+            <i class="fa fa-spinner fa-spin" data-bind="visible: $root.fwLoading"></i>
+        </form>
+        <div class="alert alert-error" data-bind="visible: $root.fwError, text: $root.fwError"></div>
+
+        <!-- ko if: $root.fwSuggest().configs.length -->
+        <p>{{ _('Builds for') }} <strong data-bind="text: $root.fwSuggest().machine_type"></strong>:</p>
+        <ul class="unstyled marlin-suggest" data-bind="foreach: $root.fwSuggest().configs">
+            <li>
+                <a href="#" data-bind="click: $root.pickConfig, text: config"></a>
+                <span class="label" data-bind="css: { 'label-success': score === 100 }, text: score === 100 ? $root.txt.match : $root.txt.possibleMatch"></span>
+            </li>
+        </ul>
+        <!-- /ko -->
+        <p class="muted" data-bind="visible: $root.fwBuilds().length && !$root.fwSuggest().configs.length">
+            <small data-bind="text: detected && detected.machine_type ? $root.txt.noMatch : $root.txt.noName"></small>
+        </p>
+
+        <form class="form-horizontal marlin-picker" data-bind="visible: $root.fwBuilds().length">
+            <div class="control-group">
+                <label class="control-label">{{ _('Make') }}</label>
+                <div class="controls"><select data-bind="options: $root.fwVendors, value: $root.fwVendor, optionsCaption: $root.txt.choose"></select></div>
+            </div>
+            <div class="control-group" data-bind="visible: $root.fwVendor">
+                <label class="control-label">{{ _('Configuration') }}</label>
+                <div class="controls"><select class="input-xlarge" data-bind="options: $root.fwConfigs, optionsText: 'label', optionsValue: 'config', value: $root.fwConfig, optionsCaption: $root.txt.choose"></select></div>
+            </div>
+            <div class="control-group" data-bind="visible: $root.fwConfig">
+                <label class="control-label">{{ _('Build environment') }}</label>
+                <div class="controls">
+                    <select class="input-xlarge" data-bind="options: $root.fwEnvs, optionsText: 'label', optionsValue: 'key', value: $root.fwEnv"></select>
+                    <span class="help-block"><small>{{ _("The build for your board's chip. Several are offered when a board was sold with different chips (for example STM32F103RC and RE); the wrong one may not start.") }}</small></span>
+                </div>
+            </div>
+            <div class="control-group" data-bind="visible: $root.fwEnv">
+                <div class="controls">
+                    <button class="btn btn-primary" data-bind="click: $root.selectBuild, enable: $root.canEdit">{{ _('Use this build') }}</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- /ko -->
+</div>

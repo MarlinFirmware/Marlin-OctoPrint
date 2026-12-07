@@ -7,7 +7,10 @@ when a newer Marlin release is available for it. See docs/ROADMAP.md for the pla
 
   versions.py   version parsing, M115 interpretation, "what's newer for this printer"
   releases.py   GitHub release list, cached in the plugin data folder
-  printers.py   per-profile records (firmware, version, detection, dismissed alerts)
+  printers.py   per-profile records (firmware, version, detection, dismissed alerts, build)
+  builds.py     MarlinBuilds catalog (prebuilt firmware), matching, download
+  flashing.py   install methods and flashing tools (avrdude, ...)
+  installer.py  OctoPrint glue for picking, downloading and flashing a build
 """
 
 import os
@@ -19,6 +22,7 @@ from octoprint.access.permissions import Permissions
 from octoprint.events import Events
 from octoprint.util import RepeatedTimer
 
+from .installer import Installer, UserError
 from .printers import FIRMWARE_TYPES, PrinterStore
 from .releases import ReleaseCache
 from .versions import parse_firmware_name, parse_releases, parse_version, release_info, summarize
@@ -34,11 +38,13 @@ class MarlinPlugin(
     octoprint.plugin.TemplatePlugin,
     octoprint.plugin.EventHandlerPlugin,
     octoprint.plugin.SimpleApiPlugin,
+    octoprint.plugin.BlueprintPlugin,
 ):
     def __init__(self):
         self._store = None
         self._cache = None
         self._timer = None
+        self._installer = None
         self._check_lock = threading.Lock()
 
     ##~~ StartupPlugin / ShutdownPlugin
@@ -47,6 +53,7 @@ class MarlinPlugin(
         folder = self.get_plugin_data_folder()
         self._store = PrinterStore(os.path.join(folder, "printers.json"), logger=self._logger)
         self._cache = ReleaseCache(os.path.join(folder, "releases.json"), logger=self._logger)
+        self._installer = Installer(self)
         self._timer = RepeatedTimer(TIMER_INTERVAL_SECS, self._check_if_due, run_first=True, daemon=True)
         self._timer.start()
         self._logger.info(
@@ -68,6 +75,7 @@ class MarlinPlugin(
         return {
             "check_interval_hours": 24,
             "include_prereleases": False,
+            "avrdude_path": "",  # empty: use the avrdude on PATH
         }
 
     def get_settings_version(self):
@@ -95,7 +103,10 @@ class MarlinPlugin(
     ##~~ TemplatePlugin
 
     def get_template_configs(self):
-        return [{"type": "settings", "custom_bindings": True}]
+        return [
+            {"type": "settings", "custom_bindings": True},
+            {"type": "tab", "name": "Marlin", "custom_bindings": True},
+        ]
 
     def is_template_autoescaped(self):
         return True
@@ -137,6 +148,14 @@ class MarlinPlugin(
             "use_detected": ["profile"],
             "dismiss": ["profile"],  # + "tag"; empty/missing tag clears
             "check_now": [],
+            # Firmware (see installer.py)
+            "builds_releases": [],  # + optional "refresh"
+            "builds_list": ["branch"],
+            "builds_suggest": ["profile", "branch"],
+            "select_build": ["profile", "branch", "config"],  # + "env" (None for 2.1.2.5-style builds)
+            "clear_build": ["profile"],
+            "download": ["profile"],
+            "flash": ["profile", "method"],
         }
 
     def is_api_protected(self):
@@ -155,6 +174,14 @@ class MarlinPlugin(
             self._check_releases(force=True)
             return flask.jsonify(self._state())
 
+        try:
+            if command == "builds_releases":
+                return flask.jsonify(self._installer.releases(refresh=bool(data.get("refresh"))))
+            if command == "builds_list":
+                return flask.jsonify({"branch": data["branch"], "builds": self._installer.builds(data["branch"])})
+        except (IOError, OSError) as exc:
+            flask.abort(400, description="MarlinBuilds: {}".format(exc))
+
         profile_id = data.get("profile")
         if profile_id not in self._printer_profile_manager.get_all():
             flask.abort(400, description="Unknown printer profile")
@@ -171,9 +198,45 @@ class MarlinPlugin(
             self._store.use_detected(profile_id)
         elif command == "dismiss":
             self._store.dismiss(profile_id, data.get("tag"))
+        else:
+            try:
+                if command == "builds_suggest":
+                    return flask.jsonify(self._installer.suggestions(profile_id, data["branch"]))
+                if command == "select_build":
+                    self._installer.select(profile_id, data["branch"], data["config"], data.get("env"))
+                elif command == "clear_build":
+                    self._installer.clear(profile_id)
+                elif command == "download":
+                    self._installer.download(profile_id)
+                elif command == "flash":
+                    self._installer.flash(profile_id, data["method"], self._connected_profile_id())
+            except UserError as exc:
+                flask.abort(400, description=str(exc))
+            except (IOError, OSError) as exc:
+                flask.abort(400, description="MarlinBuilds: {}".format(exc))
 
         self._push_state()
         return flask.jsonify(self._state())
+
+    ##~~ BlueprintPlugin: the downloaded firmware file, for saving to an SD card
+
+    @octoprint.plugin.BlueprintPlugin.route("/firmware/<profile_id>", methods=["GET"])
+    def get_firmware_file(self, profile_id):
+        if not Permissions.SETTINGS.can():
+            flask.abort(403)
+        if profile_id not in self._printer_profile_manager.get_all():
+            flask.abort(404)
+        path, name = self._installer.firmware_path(profile_id)
+        if not path:
+            flask.abort(404)
+        # The file name matters: SD-card bootloaders look for a specific one
+        return flask.send_file(path, as_attachment=True, download_name=name, mimetype="application/octet-stream")
+
+    def is_blueprint_protected(self):
+        return True
+
+    def is_blueprint_csrf_protected(self):
+        return True
 
     ##~~ Release checks
 
@@ -205,12 +268,15 @@ class MarlinPlugin(
         profile = self._printer_profile_manager.get_current_or_default()
         return profile["id"] if profile else "_default"
 
+    def _connected_profile_id(self):
+        # OctoPrint falls back to the default profile when nothing is connected, so only name a
+        # profile when a printer really is connected
+        return None if self._printer.is_closed_or_error() else self._current_profile_id()
+
     def _state(self):
         include_pre = self._settings.get_boolean(["include_prereleases"])
         releases = parse_releases(self._cache.releases) if self._cache else []
-        # OctoPrint falls back to the default profile when nothing is connected, so only flag a
-        # profile as connected when a printer really is
-        connected_id = None if self._printer.is_closed_or_error() else self._current_profile_id()
+        connected_id = self._connected_profile_id()
 
         printers = []
         records = self._store.all() if self._store else {}
@@ -226,6 +292,7 @@ class MarlinPlugin(
                     "model": profile.get("model") or "",
                     "connected": pid == connected_id,
                     "known": pid in records,
+                    "methods": self._installer.methods(rec) if self._installer else [],
                 }
             )
             entry.update(summarize(rec, releases, include_prereleases=include_pre))
@@ -235,6 +302,7 @@ class MarlinPlugin(
         stable = [r for r in releases if not r["prerelease"]]
         return {
             "printers": printers,
+            "jobs": self._installer.jobs() if self._installer else {},
             "releases": {
                 "count": len(releases),
                 "fetched": self._cache.fetched if self._cache else 0,

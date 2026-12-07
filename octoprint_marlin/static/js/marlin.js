@@ -134,6 +134,7 @@ $(function () {
                 })
             );
 
+            self.jobs(state.jobs || {});
             self.notify(state.printers);
         };
 
@@ -291,6 +292,249 @@ $(function () {
             return new PNotify(options);
         };
 
+
+        // ~~ Firmware tab: pick a MarlinBuilds build, download it, install it
+
+        self.txt = {
+            unnamed: gettext("(not named)"),
+            download: gettext("Download"),
+            downloadAgain: gettext("Download again"),
+            verified: gettext("checksum verified"),
+            noChecksum: gettext("no checksum published"),
+            match: gettext("match"),
+            possibleMatch: gettext("possible match"),
+            noMatch: gettext("No build matches the name this printer reports. Pick one below."),
+            noName: gettext("Connect the printer to get suggestions, or pick a build below."),
+            choose: gettext("Choose...")
+        };
+
+        self.jobs = ko.observable({}); // profile id -> job (see installer.py)
+        self.selectedId = ko.observable();
+        self.selected = ko.pureComputed(function () {
+            var id = self.selectedId();
+            return _.find(self.printers(), function (p) {
+                return p.id === id;
+            });
+        });
+
+        // Follow the connected printer (else the first one) until the user picks one
+        self._userPicked = false;
+        self.printers.subscribe(function (printers) {
+            if (!printers.length || (self._userPicked && self.selected())) return;
+            var connected = _.find(printers, function (p) {
+                return p.connected;
+            });
+            var want = connected || self.selected() || printers[0];
+            if (want.id !== self.selectedId()) self.selectedId(want.id);
+        });
+        self.pickPrinter = ko.pureComputed({
+            read: self.selectedId,
+            write: function (id) {
+                // Knockout writes here too when it renders the options; only a change from an
+                // already chosen printer to another one is the user's pick
+                if (self.selectedId() !== undefined && id !== self.selectedId()) self._userPicked = true;
+                self.selectedId(id);
+            }
+        });
+
+        self.fwReleases = ko.observableArray([]);
+        self.fwBranch = ko.observable();
+        self.fwBuilds = ko.observableArray([]);
+        self.fwLoading = ko.observable(false);
+        self.fwError = ko.observable();
+        self.fwSuggest = ko.observable({ machine_type: null, configs: [] });
+        self.fwVendor = ko.observable();
+        self.fwConfig = ko.observable();
+        self.fwEnv = ko.observable();
+        self._buildsCache = {};
+
+        self.fwReleaseChoices = ko.pureComputed(function () {
+            var pre = self.pluginSettings() && ko.unwrap(self.pluginSettings().include_prereleases);
+            return _.filter(self.fwReleases(), function (r) {
+                return pre || r.release.indexOf("-") < 0;
+            });
+        });
+
+        self.fwVendors = ko.pureComputed(function () {
+            return _.uniq(_.map(self.fwBuilds(), "vendor")).sort(function (a, b) {
+                return a.toLowerCase().localeCompare(b.toLowerCase());
+            });
+        });
+
+        self.fwConfigs = ko.pureComputed(function () {
+            var vendor = self.fwVendor();
+            var seen = {};
+            var configs = [];
+            _.each(self.fwBuilds(), function (b) {
+                if (b.vendor !== vendor || seen[b.config]) return;
+                seen[b.config] = true;
+                configs.push({ config: b.config, label: b.model + (b.variant ? " / " + b.variant : "") });
+            });
+            return configs;
+        });
+
+        self.fwEnvs = ko.pureComputed(function () {
+            var config = self.fwConfig();
+            return _.map(
+                _.filter(self.fwBuilds(), function (b) {
+                    return b.config === config;
+                }),
+                function (b) {
+                    return { key: b.env || "", label: (b.env || self.txt.unnamed) + "  (" + b.file + ")" };
+                }
+            );
+        });
+
+        // Choose the only env automatically
+        self.fwEnvs.subscribe(function (envs) {
+            self.fwEnv(envs.length === 1 ? envs[0].key : undefined);
+        });
+
+        self.loadReleases = function () {
+            if (!self.canEdit()) return;
+            self.fwLoading(true);
+            OctoPrint.simpleApiCommand("marlin", "builds_releases", {})
+                .done(function (r) {
+                    self.fwReleases(r.releases);
+                    self.fwError(r.error && !r.releases.length ? r.error : null);
+                    if (!self.fwBranch() && self.fwReleaseChoices().length) {
+                        self.fwBranch(self.fwReleaseChoices()[0].branch);
+                    }
+                })
+                .fail(function (xhr) {
+                    self.fwError(self._errorText(xhr));
+                })
+                .always(function () {
+                    self.fwLoading(false);
+                });
+        };
+
+        self.fwBranch.subscribe(function (branch) {
+            self.fwVendor(undefined);
+            self.fwBuilds([]);
+            if (!branch) return;
+            if (self._buildsCache[branch]) {
+                self.fwBuilds(self._buildsCache[branch]);
+                self.loadSuggestions();
+                return;
+            }
+            self.fwLoading(true);
+            OctoPrint.simpleApiCommand("marlin", "builds_list", { branch: branch })
+                .done(function (r) {
+                    self._buildsCache[r.branch] = r.builds;
+                    if (self.fwBranch() === r.branch) {
+                        self.fwBuilds(r.builds);
+                        self.fwError(null);
+                        self.loadSuggestions();
+                    }
+                })
+                .fail(function (xhr) {
+                    self.fwError(self._errorText(xhr));
+                })
+                .always(function () {
+                    self.fwLoading(false);
+                });
+        });
+
+        self.loadSuggestions = function () {
+            // Read the id, not self.selected(): this runs from a selectedId subscription, before
+            // the selected computed has caught up
+            var id = self.selectedId();
+            var branch = self.fwBranch();
+            self.fwSuggest({ machine_type: null, configs: [] });
+            if (!id || !branch || !self.canEdit()) return;
+            OctoPrint.simpleApiCommand("marlin", "builds_suggest", { profile: id, branch: branch }).done(function (r) {
+                // Ignore a late answer for a printer or release that is no longer selected
+                if (self.selectedId() === id && self.fwBranch() === branch) self.fwSuggest(r);
+            });
+        };
+        self.selectedId.subscribe(function () {
+            self.loadSuggestions();
+        });
+
+        self.pickConfig = function (suggestion) {
+            var build = _.find(self.fwBuilds(), function (b) {
+                return b.config === suggestion.config;
+            });
+            if (!build) return;
+            self.fwVendor(build.vendor);
+            self.fwConfig(build.config);
+        };
+
+        self.selectBuild = function () {
+            var p = self.selected();
+            if (!p || !self.fwConfig()) return;
+            self.command("select_build", {
+                profile: p.id,
+                branch: self.fwBranch(),
+                config: self.fwConfig(),
+                env: self.fwEnv() || null
+            });
+        };
+
+        self.clearBuild = function (p) {
+            self.command("clear_build", { profile: p.id });
+        };
+
+        self.download = function (p) {
+            self.command("download", { profile: p.id });
+        };
+
+        self.flashAvrdude = function (p) {
+            showConfirmationDialog({
+                title: gettext("Flash the printer?"),
+                message: _.sprintf(
+                    gettext(
+                        "OctoPrint will disconnect from %(printer)s and write %(file)s to its board with avrdude. Don't unplug or power off the printer until it's done."
+                    ),
+                    { printer: _.escape(p.name), file: _.escape(p.download.name) }
+                ),
+                proceed: gettext("Flash"),
+                onproceed: function () {
+                    self.command("flash", { profile: p.id, method: "avrdude" });
+                }
+            });
+        };
+
+        self.busy = function (p) {
+            var job = self.jobs()[p.id];
+            return !!(job && job.running);
+        };
+
+        self.jobFor = function (p) {
+            return self.jobs()[p.id] || null;
+        };
+
+        self.firmwareUrl = function (p) {
+            return BASEURL + "plugin/marlin/firmware/" + encodeURIComponent(p.id);
+        };
+
+        self.nameMismatch = function (p) {
+            var reported = p.detected && p.detected.machine_type;
+            var built = p.build && p.build.summary && p.build.summary.machine_name;
+            return !!(reported && built && reported.toLowerCase() !== built.toLowerCase());
+        };
+
+        self.formatSize = function (bytes) {
+            return bytes ? formatSize(bytes) : "";
+        };
+
+        self._onJobMessage = function (data) {
+            var jobs = _.clone(self.jobs());
+            if (data.type === "job") {
+                jobs[data.profile] = data.job;
+            } else if (data.type === "log" && jobs[data.profile]) {
+                var job = _.clone(jobs[data.profile]);
+                job.log = (job.log || []).concat([data.line]).slice(-300);
+                jobs[data.profile] = job;
+            }
+            self.jobs(jobs);
+        };
+
+        self.onTabChange = function (current) {
+            if (current === "#tab_plugin_marlin" && !self.fwReleases().length) self.loadReleases();
+        };
+
         // ~~ OctoPrint callbacks
 
         self.onBeforeBinding = function () {
@@ -307,15 +551,16 @@ $(function () {
         };
 
         self.onDataUpdaterPluginMessage = function (plugin, data) {
-            if (plugin !== "marlin" || !data || data.type !== "state") return;
+            if (plugin !== "marlin" || !data) return;
             if (!self.loginState.hasPermission(self.access.permissions.STATUS)) return;
-            self.applyState(data.state);
+            if (data.type === "state") self.applyState(data.state);
+            else if (data.type === "job" || data.type === "log") self._onJobMessage(data);
         };
     }
 
     OCTOPRINT_VIEWMODELS.push({
         construct: MarlinViewModel,
         dependencies: ["settingsViewModel", "loginStateViewModel", "accessViewModel"],
-        elements: ["#settings_plugin_marlin"]
+        elements: ["#settings_plugin_marlin", "#tab_plugin_marlin"]
     });
 });

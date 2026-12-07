@@ -14,6 +14,8 @@ Record per profile id (see docs/ROADMAP.md):
   detected    last M115 seen with this profile: firmware_name, machine_type, uuid,
               source_code_url, version, build_date, vendor, firmware, seen (ISO timestamp)
   dismissed   newest release tag the user asked not to be reminded about
+  build       chosen MarlinBuilds build: branch, release, config, env, file, config summary
+  download    downloaded binary: name, path, size, sha256, verified, branch, config, env, downloaded
 
 No OctoPrint imports here, so it can be tested with plain pytest.
 """
@@ -37,6 +39,8 @@ def _empty_record():
         "source": None,
         "detected": None,
         "dismissed": None,
+        "build": None,
+        "download": None,
     }
 
 
@@ -115,6 +119,26 @@ class PrinterStore:
         with self._lock:
             rec = self.get(profile_id)
             rec["dismissed"] = tag or None
+            self._records[profile_id] = rec
+            self._save()
+            return rec
+
+    def set_build(self, profile_id, build):
+        """Choose a MarlinBuilds build (dict) or clear it (None). Clears a download of another build."""
+        with self._lock:
+            rec = self.get(profile_id)
+            rec["build"] = build
+            dl = rec.get("download")
+            if dl and not (build and all(dl.get(k) == build.get(k) for k in ("branch", "config", "env"))):
+                rec["download"] = None
+            self._records[profile_id] = rec
+            self._save()
+            return rec
+
+    def set_download(self, profile_id, download):
+        with self._lock:
+            rec = self.get(profile_id)
+            rec["download"] = download
             self._records[profile_id] = rec
             self._save()
             return rec
