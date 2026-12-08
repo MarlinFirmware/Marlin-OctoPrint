@@ -16,8 +16,10 @@ from SD. More install methods and building from source with PlatformIO are next.
 
 Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-**Status:** in development, not yet published. Version tracking is tested on OctoPrint 1.11 and
-2.0; the firmware features on 2.0, without real hardware so far.
+**Requirements:** OctoPrint 1.11 or newer. Tested on 1.11.8 and 2.0.2.
+
+**Status:** first release. Flashing from OctoPrint is experimental: so far it has only been
+tested against a simulated printer, not real boards.
 
 Settings > Marlin lists your printers and the updates for each; the release check interval,
 whether to include prereleases, and the avrdude path are set there too.

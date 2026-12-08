@@ -49,6 +49,9 @@ All commands run from the repo root; `task` may be `uvx --from go-task-bin task`
    `serial.additionalPorts`), and `avrdude_path: /plugin-src/dev/fake_avrdude.py` "flashes" it: the
    fake printer then reports the new version in M115. `touch /tmp/fake_avrdude_fail` makes it fail.
    Stop the fake printer by PID afterwards and undo the two settings.
+7. OctoPrint 1.11 (still supported): run a throwaway second instance on its own volume,
+   `OCTOPRINT_PORT=5051 OCTOPRINT_IMAGE=octoprint/octoprint:latest docker compose -p mh-octo111
+   -f dev/compose.yml up -d` (`latest` is 1.11.8), and remove it with `down -v` afterwards.
 
 ## Conventions
 

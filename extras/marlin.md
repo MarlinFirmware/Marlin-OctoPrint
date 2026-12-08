@@ -60,7 +60,7 @@ compatibility:
   # OctoPrint versions being supported.
 
   octoprint:
-  - 1.4.0
+  - 1.11.0
 
   # List of compatible operating systems
   #
