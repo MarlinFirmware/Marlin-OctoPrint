@@ -2,82 +2,45 @@
 layout: plugin
 
 id: marlin
-title: OctoPrint-Marlin
-description: Track the Marlin firmware version of each printer and get notified of new Marlin releases
+title: Marlin
+description: Know which Marlin firmware each printer runs, get notified of new Marlin releases, and get prebuilt firmware for your printer from MarlinBuilds.
 authors:
 - Scott Lahteine
 license: GPL-3.0-or-later
 
-# TODO
-date: today's date in format YYYY-MM-DD, e.g. 2015-04-21
+date: 2026-12-07
 
 homepage: https://github.com/MarlinFirmware/Marlin-OctoPrint
 source: https://github.com/MarlinFirmware/Marlin-OctoPrint
 archive: https://github.com/MarlinFirmware/Marlin-OctoPrint/releases/latest/download/marlin.zip
 
-# TODO
-# Set this to true if your plugin uses the dependency_links setup parameter to include
-# library versions not yet published on PyPi. SHOULD ONLY BE USED IF THERE IS NO OTHER OPTION!
-#follow_dependency_links: false
-
-# TODO
 tags:
-- a list
-- of tags
-- that apply
-- to your plugin
-- (take a look at the existing plugins for what makes sense here)
+- marlin
+- firmware
+- notification
+- updater
+- flasher
+- avrdude
 
-# TODO
-# When registering a plugin on plugins.octoprint.org, all screenshots should be uploaded not linked from external sites.
 screenshots:
-- url: url of a screenshot, /assets/img/...
-  alt: alt-text of a screenshot
-  caption: caption of a screenshot
-- url: url of another screenshot, /assets/img/...
-  alt: alt-text of another screenshot
-  caption: caption of another screenshot
-- ...
+- url: /assets/img/plugins/marlin/settings.png
+  alt: Settings > Marlin listing each printer's Marlin version and available updates
+  caption: Each printer's Marlin version and the releases available for it
+- url: /assets/img/plugins/marlin/notification.png
+  alt: Notification that a Marlin update is available for a printer
+  caption: Notification of a new Marlin release for a printer
+- url: /assets/img/plugins/marlin/marlin_tab_pick.png
+  alt: The Marlin tab suggesting a MarlinBuilds build matching the printer
+  caption: Choosing a MarlinBuilds build; builds matching the printer are suggested
+- url: /assets/img/plugins/marlin/marlin_tab_install.png
+  alt: The Marlin tab with a downloaded build and the Flash over USB button
+  caption: A downloaded, checksum-verified build ready to install
 
-# TODO
-featuredimage: url of a featured image for your plugin, /assets/img/...
-
-# TODO
-# You only need the following if your plugin requires specific OctoPrint versions or
-# specific operating systems to function - you can safely remove the whole
-# "compatibility" block if this is not the case.
+featuredimage: /assets/img/plugins/marlin/marlin_tab_install.png
 
 compatibility:
-
-  # List of compatible versions
-  #
-  # A single version number will be interpretated as a minimum version requirement,
-  # e.g. "1.3.1" will show the plugin as compatible to OctoPrint versions 1.3.1 and up.
-  # More sophisticated version requirements can be modelled too by using PEP440
-  # compatible version specifiers.
-  #
-  # You can also remove the whole "octoprint" block. Removing it will default to all
-  # OctoPrint versions being supported.
-
   octoprint:
   - 1.11.0
-
-  # List of compatible operating systems
-  #
-  # Valid values:
-  #
-  # - windows
-  # - linux
-  # - macos
-  # - freebsd
-  #
-  # There are also two OS groups defined that get expanded on usage:
-  #
-  # - posix: linux, macos and freebsd
-  # - nix: linux and freebsd
-  #
-  # You can also remove the whole "os" block. Removing it will default to all
-  # operating systems being supported.
 
   os:
   - linux
@@ -85,25 +48,40 @@ compatibility:
   - macos
   - freebsd
 
-  # Compatible Python version
-  #
-  # It is recommended to only support Python 3 for new plugins, in which case this should be ">=3,<4"
-  # 
-  # Plugins that wish to support both Python 2 and 3 should set it to ">=2.7,<4".
-  #
-  # Plugins that only support Python 2 will not be accepted into the plugin repository.
-
-  python: ">=3,<4"
-
-# TODO
-# If any of the below attributes apply to your project, uncomment the corresponding lines. This is MANDATORY!
+  python: ">=3.7,<4"
 
 attributes:
-#  - cloud  # if your plugin requires access to a cloud to function
-#  - commercial  # if your plugin has a commercial aspect to it
-#  - free-tier  # if your plugin has a free tier
+- ai-developed
 
 ---
 
-**TODO**: Longer description of your plugin, configuration examples etc. This part will be visible on the page at
-http://plugins.octoprint.org/plugin/marlin/
+The Marlin plugin is made by the [Marlin firmware](https://marlinfw.org) project for printers that run Marlin.
+
+### Marlin versions and update alerts
+
+- Records which Marlin version each printer profile runs. The version is read from the printer's `M115` report when OctoPrint connects, or you can enter it in **Settings > Marlin**.
+- Notifies you when a newer Marlin release is available: the newest in the printer's own release line (for example 2.1.2.5 to 2.1.2.10) and the newest overall.
+- Development (`bugfix-2.x`) builds are compared by their build date.
+
+### Firmware from MarlinBuilds
+
+The **Marlin** tab gets firmware for a printer from [MarlinBuilds](https://github.com/MarlinFirmware/MarlinBuilds), the Marlin project's prebuilt firmware for its example configurations (Marlin 2.1.2.5 and newer).
+
+- Builds that match the name your printer reports are suggested. Each build shows the board and machine name it was made for.
+- The build you choose is downloaded and its SHA-256 checksum verified.
+- **AVR boards** (`.hex` firmware) can be flashed over USB with avrdude: OctoPrint disconnects from the printer, flashes it, and reconnects. **This is experimental**: so far it has only been tested against a simulated printer. avrdude must be installed on the OctoPrint host (`sudo apt install avrdude` on OctoPi), or its path set in the plugin settings. The plugin doesn't install it.
+- **Boards that update from an SD card**: save the file under the exact name the board's bootloader expects, with instructions for installing it.
+
+Building your own configuration and managing configurations are planned for later releases.
+
+### Network use
+
+The plugin connects only to GitHub, over HTTPS:
+- the GitHub API, for the list of Marlin releases (cached; checked every 24 hours by default) and the MarlinBuilds file index;
+- raw.githubusercontent.com, for firmware downloads.
+
+It sends no data about you or your printers and contains no tracking. Without internet access it keeps working with what it has cached.
+
+### Requirements
+
+OctoPrint 1.11 or newer, Python 3.7 or newer. Tested on OctoPrint 1.11.8 and 2.0.2 (Linux).
