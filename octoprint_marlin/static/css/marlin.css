@@ -10,6 +10,23 @@
 .marlin-tab .marlin-printer-pick {
   margin-bottom: 1em;
 }
+.marlin-tab .marlin-printer-status {
+  margin-top: 0.5em;
+}
+.marlin-tab .marlin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.5em;
+}
+.marlin-tab .marlin-logo {
+  flex: none;
+  margin: -6px 0 0 1em;
+}
+.marlin-tab .marlin-logo img {
+  width: 96px;
+  height: auto;
+}
 .marlin-tab .marlin-build {
   width: auto;
 }

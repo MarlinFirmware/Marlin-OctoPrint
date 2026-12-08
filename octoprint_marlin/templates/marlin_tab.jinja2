@@ -1,16 +1,23 @@
 <div class="marlin-tab">
+    <div class="marlin-head">
     <form class="form-inline marlin-printer-pick">
         <label>{{ _('Printer') }}
             <select data-bind="options: printers, optionsText: 'name', optionsValue: 'id', value: pickPrinter, valueAllowUnset: true"></select>
         </label>
         <!-- ko with: selected -->
-        <span class="label label-success" data-bind="visible: connected">{{ _('connected') }}</span>
-        <span data-bind="text: $root.firmwareText($data)"></span>
-        <small class="muted" data-bind="visible: detected && detected.machine_type">
-            ({{ _('reports') }} <span data-bind="text: detected && detected.machine_type"></span>)
-        </small>
+        <div class="marlin-printer-status">
+            <span class="label label-success" data-bind="visible: connected">{{ _('connected') }}</span>
+            <span data-bind="text: $root.firmwareText($data)"></span>
+            <small class="muted" data-bind="visible: detected && detected.machine_type">
+                ({{ _('reports') }} <span data-bind="text: detected && detected.machine_type"></span>)
+            </small>
+        </div>
         <!-- /ko -->
     </form>
+    <a class="marlin-logo" href="https://marlinfw.org" target="_blank" rel="noopener noreferrer" title="marlinfw.org">
+        <img src="{{ url_for('plugin.marlin.static', filename='img/marlin-logo.svg') }}" alt="Marlin Firmware logo" width="96" height="86">
+    </a>
+    </div>
 
     <!-- ko with: selected -->
 
