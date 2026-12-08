@@ -1,8 +1,11 @@
 # OctoPrint-Marlin roadmap
 
-Status: phase 1 done (version per printer, release alerts). Phase 2 in progress: MarlinBuilds
-downloads, avrdude flashing and SD-card install done; more install methods and PlatformIO builds next.
-Tested on OctoPrint 2.0.2 (and phase 1 on 1.11.8) in Docker; not yet with real hardware.
+Status: released as 0.1.2 (OctoPrint 1.11+). Phase 1 done (version per printer, release alerts).
+Phase 2 in progress: MarlinBuilds downloads, avrdude flashing and SD-card install done; more install
+methods and PlatformIO builds next. Planned after that: configuration management with ABM's config
+editor (phase 3) and printer tools: M503 settings viewer, calibration links, docs search (phase 4).
+Tested on OctoPrint 2.0.2 and 1.11.8 in Docker; not yet with real hardware.
+Registry listing: OctoPrint/plugins.octoprint.org#1535 (draft until the maintainer checklist is done).
 
 ## Phase 1: Marlin version per printer, new-release alerts (done)
 
@@ -195,14 +198,125 @@ command, tool runner), `installer.py` (OctoPrint glue, jobs), the **Marlin** tab
 ## Phase 3: configuration management
 
 - Get the printer's configuration: user upload of `Configuration.h`/`Configuration_adv.h`/
-  `config.ini`, or from the firmware where it embeds it (`CONFIGURATION_EMBEDDING`).
+  `config.ini`, or from the firmware where it embeds it (`CONFIGURATION_EMBEDDING`; `M503 C` writes
+  it to the printer's SD card as `mc.zip`).
+- Start from an example: the matching MarlinFirmware/Configurations config for a release (the
+  MarlinBuilds `Config.h` lists only the non-default options, so it is not a full config to edit).
 - Migrate a configuration to the target release with Marlin's migration tooling (shared with
   MarlinWebBuild, oldest supported source version 2.0.0).
 - Build it (phase 2) and install it.
+
+### Config editor (from Auto Build Marlin)
+
+Decided (2026-12-08): **one `schema.js`**, maintained in one place and shared by every tool that
+parses configurations, tracks option dependencies (conditions) and supplies the edit forms' info:
+ABM, this plugin, and the other Marlin tools that read configs.
+
+ABM's editor is the model: options grouped by `@section`, each with its comment as help, typed
+fields (switch, number, choice, text), enable/disable, filter, and edits written back into the file
+so the user's own comments and layout survive.
+
+- ABM code (`~/Projects/Maker/VSCode/AutoBuildMarlin`): `abm/js/schema.js` (~2,060 lines, parses
+  `Configuration*.h` into sections/options with conditions), `abm/js/editview.js` (~1,050 lines, the
+  editor UI), `abm/editor.js` (VS Code side: document sync and edits via `postMessage`).
+- `schema.js` and `editview.js` are browser JavaScript; the VS Code parts (webview messaging,
+  `TextDocument` edits) are what needs replacing with OctoPrint API calls and server-side file
+  storage.
+- Sharing: `schema.js` becomes a standalone module with no VS Code or page dependencies, its own
+  tests, and a versioned published copy the tools load (where it lives and how it's published is
+  still to decide). The plugin bundles a pinned copy (OctoPrint serves static assets; no build
+  step) and updates it like any dependency. No forks: fixes go to the shared module.
+- Option help can also link into marlinfw.org: `feeds/feed.json` has one `class: "setting"` entry
+  per documented option, with a link to its anchor on the settings page.
+- Frontend constraints here: OctoPrint's jQuery/Knockout/lodash 3 page, no build step today;
+  ABM's code must not assume lodash 4 or newer browser APIs without checking.
+- Storage: per printer profile in `<data folder>/marlin/configs/<profile>/` with history (keep the
+  previous versions), so a build (phase 2) can use "this printer's config".
+- Plan: (1) extract `schema.js` as the shared module, with tests, and switch ABM to it; (2)
+  read-only viewer of a config in a tab sub-view; (3) editing + save; (4) build from it.
+
+## Phase 4: printer tools
+
+### Printer settings viewer (M503)
+
+A sub-view of the Marlin tab: **Read settings** sends `M503` to the connected printer and shows the
+answer as a readable table, so users don't need to look up what each line means.
+
+- What Marlin sends (`MarlinSettings::report`, `src/module/settings.cpp`): one G-code per setting,
+  grouped under headings, e.g. `echo:; Steps per unit:` then `echo:  M92 X80.00 Y80.00 Z400.00 E93.00`.
+  `M503 S0` drops the headings and `echo:` (replayable output); use the default (S1) to get the
+  headings. Older versions differ in wording, so parse the G-code lines, use headings only as labels.
+  Not available when the firmware has `DISABLE_M503`; `ok` ends the reply.
+- Display per command: its title and a link to its marlinfw.org page, one row per parameter with
+  the parameter's description and the value (e.g. M92 X = "X steps per unit: 80.00").
+- Descriptions come from marlinfw.org, which publishes them (decided 2026-12-08: no table bundled
+  in the plugin). Source: MarlinDocumentation `docs/gcode/*.md` front matter (`title`, `brief`,
+  `codes`, `parameters[].tag/description/values`), rendered on each G-code page; `feeds/feed.json`
+  has one entry per G-code (title, excerpt, link, since, requires) with the parameter descriptions
+  in its search text. To check when implementing: which published form gives per-parameter
+  descriptions most reliably for the table. Cache it in the backend like the release list.
+- Capture: send with OctoPrint's printer API and collect the lines until `ok`.
+  Check which received-line hook works on both 1.11 and 2.0 (2.0 moved serial handling into the
+  `serial_connector` plugin, as with the firmware-info hook). Not while printing.
+- Also show the M115 capability lines (`Cap:...`) the same way.
+- Later: compare with another reading or with the config's defaults (`M502` values), edit a value
+  and `M500` to save, export as a G-code file to restore.
+
+### Calibration and input shaping (links for now)
+
+Decided (2026-12-08): for now the plugin **links** to the calibration tools; no integration yet.
+A "Calibration" box in the Marlin tab with these links (all checked live on 2026-12-08):
+
+| Link | What it does |
+|---|---|
+| [Marlin USB Resonance Tester](https://dbuezas.github.io/usb-Input-shaper-calibrator/) (external, David Buezas) | Measures resonance with a USB accelerometer and optimizes FT_MOTION shapers. Chrome/Edge/Opera only (Web Serial); the accelerometer plugs into the computer running the browser. |
+| [Input Shaping Calibration Pattern](https://marlinfw.org/tools/input_shaping/freq-calibr.html) | Generates G-code to find resonance frequencies. |
+| [Ringing Tower Generator](https://marlinfw.org/tools/input_shaping/ringing-tower.html) | Generates a ringing tower as G-code with frequency steps, no slicer needed. |
+| [Linear Advance Calibration Pattern](https://marlinfw.org/tools/lin_advance/k-factor.html) | Generates G-code to find the `LIN_ADVANCE` K factor. |
+| [All tools](https://marlinfw.org/tools/) | The site's tools page. |
+
+Plus the guides they go with: [Input Shaping](https://marlinfw.org/docs/features/input_shaping.html),
+[Fixed-Time Motion](https://marlinfw.org/docs/features/ft_motion.html),
+[Linear Advance](https://marlinfw.org/docs/features/lin_advance.html),
+[PID tuning](https://marlinfw.org/docs/features/pid_tuning.html).
+The Resonance Tester URL is the same one the site uses (`_data/marlin.yml` `tools.resonance_tester`).
+
+Later ideas, not planned yet:
+
+- The three marlinfw.org generators produce G-code; a way to send the result straight to
+  OctoPrint's file list (or print it) would save a download and upload.
+- Resonance Tester with the accelerometer on the Pi next to the printer (the usual OctoPrint
+  setup): the plugin reads the accelerometer (230400 baud, packed samples) and streams to the
+  tester's UI; or embed the tester as it is (Web Serial browsers only); or also drive the test
+  moves and apply the result (FT_MOTION G-codes, then `M500`). Needs the tester's author; check its
+  license before bundling anything.
+
+### Documentation search (from Auto Build Marlin)
+
+ABM's Docs panel (`abm/docs.js`, `abm/js/docsview.js`) downloads `https://marlinfw.org/feeds/feed.json`
+(about 2,300 entries: title, excerpt, link, group, class, since) and filters it as the user types,
+listing results with links to the site.
+
+- The feed allows cross-origin requests (`Access-Control-Allow-Origin: *`), so the browser can load
+  it directly; or the backend caches it like the release list (works when only the Pi is online).
+- A search box in the Marlin tab, plus context links from the other views (a G-code in M503, an
+  option in the config editor) into the same results.
+- Reuse ABM's matching code rather than rewriting it.
+
+## Order (proposed)
+
+1. Finish phase 2 basics: remaining install methods, "flash on port", PlatformIO build.
+2. Small, independent wins that can ship any time: calibration links, docs search, M503 viewer.
+3. Phase 3: shared `schema.js`, config viewer, editor, build from it.
+4. Calibration integration beyond links (needs the tester's author).
 
 ## Open questions
 
 - Minimum OctoPrint / Python: currently `>=3.7` (OctoPi 0.18). Raise to 3.9 if that is too limiting.
 - Should "newest stable" be suggested for vendor builds at all, or only same-line updates?
-- Publish under plugins.octoprint.org once phase 1 works (`extras/marlin.md` is the listing stub).
+- Registry: listing PR OctoPrint/plugins.octoprint.org#1535 opened as a draft (`extras/marlin.md`).
 - Bundle avrdude (e.g. PlatformIO's tool-avrdude package) or keep asking users to install it?
+- Shared `schema.js`: where it lives (own repo, or in ABM) and how tools get versioned copies.
+
+Answered 2026-12-08: G-code descriptions come from marlinfw.org; one shared `schema.js` for all
+config-parsing tools; calibration is links only for now.
