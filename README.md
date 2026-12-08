@@ -29,7 +29,7 @@ Flashing AVR boards needs avrdude on the OctoPrint host (`sudo apt install avrdu
 Install via the bundled [Plugin Manager](https://docs.octoprint.org/en/main/bundledplugins/pluginmanager.html)
 or manually using this URL:
 
-    https://github.com/MarlinFirmware/Marlin-OctoPrint/archive/main.zip
+    https://github.com/MarlinFirmware/Marlin-OctoPrint/releases/latest/download/marlin.zip
 
 ## Development
 

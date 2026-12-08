@@ -485,7 +485,7 @@ $(function () {
                 title: gettext("Flash the printer?"),
                 message: _.sprintf(
                     gettext(
-                        "OctoPrint will disconnect from %(printer)s and write %(file)s to its board with avrdude. Don't unplug or power off the printer until it's done."
+                        "OctoPrint will disconnect from %(printer)s and write %(file)s to its board with avrdude. Don't unplug or power off the printer until it's done. Flashing from OctoPrint is experimental."
                     ),
                     { printer: _.escape(p.name), file: _.escape(p.download.name) }
                 ),

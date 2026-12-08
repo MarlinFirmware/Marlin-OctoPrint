@@ -53,8 +53,10 @@
 
         <!-- ko if: methods.indexOf('avrdude') >= 0 -->
         <p>{{ _('This board is flashed through its USB connection with avrdude. OctoPrint disconnects from the printer, flashes it, and reconnects.') }}</p>
+        <p class="text-warning"><span class="label label-warning">{{ _('Experimental') }}</span>
+            {{ _("Flashing from OctoPrint is new and hasn't been tested on many boards yet. If it fails, the board keeps its bootloader, so you can flash again from here or with PlatformIO. Please report problems on GitHub.") }}</p>
         <button class="btn btn-danger" data-bind="click: $root.flashAvrdude, enable: $root.canEdit() && connected && !$root.busy($data)">
-            <i class="fa fa-bolt"></i> {{ _('Flash over USB') }}
+            <i class="fa fa-bolt"></i> {{ _('Flash over USB') }} <small>({{ _('experimental') }})</small>
         </button>
         <span class="muted" data-bind="visible: !connected && !$root.busy($data)"><small>{{ _('Connect to this printer first.') }}</small></span>
         <!-- /ko -->
