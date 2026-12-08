@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "OctoPrint-Marlin"
-version = "0.1.1"
+version = "0.1.2"
 description = "Marlin firmware for your printers: version tracking, release alerts, and firmware download and install from MarlinBuilds"
 authors = [
     {name = "Scott Lahteine", email = "thinkyhead@users.noreply.github.com"}
