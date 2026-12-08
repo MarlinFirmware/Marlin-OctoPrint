@@ -390,6 +390,13 @@ $(function () {
             self.fwEnv(envs.length === 1 ? envs[0].key : undefined);
         });
 
+        // A build can be used once a config and its env are chosen. Builds without an env folder
+        // (2.1.2.5 and older) have the env key "", so test for a choice, not a truthy value.
+        self.fwReady = ko.pureComputed(function () {
+            var env = self.fwEnv();
+            return !!self.fwConfig() && env !== undefined && env !== null;
+        });
+
         self.loadReleases = function () {
             if (!self.canEdit()) return;
             self.fwLoading(true);

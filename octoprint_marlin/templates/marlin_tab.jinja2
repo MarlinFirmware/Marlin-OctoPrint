@@ -137,7 +137,7 @@
                     <span class="help-block"><small>{{ _("The build for your board's chip. Several are offered when a board was sold with different chips (for example STM32F103RC and RE); the wrong one may not start.") }}</small></span>
                 </div>
             </div>
-            <div class="control-group" data-bind="visible: $root.fwEnv">
+            <div class="control-group" data-bind="visible: $root.fwReady">
                 <div class="controls">
                     <button class="btn btn-primary" data-bind="click: $root.selectBuild, enable: $root.canEdit">{{ _('Use this build') }}</button>
                 </div>
