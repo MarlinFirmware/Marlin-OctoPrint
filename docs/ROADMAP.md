@@ -173,6 +173,7 @@ command, tool runner), `installer.py` (OctoPrint glue, jobs), the **Marlin** tab
 - Next: Marlin binary file transfer to the printer's SD card when M115 reports
   `Cap:BINARY_FILE_TRANSFER:1` (few example configs enable it); stm32flash, DFU (dfu-util), and
   USB-drive boards (`*_usb_flash_drive*` envs, LPC176x); `at90usb1286_*` (Teensy/DFU) AVR envs.
+  Binary transfer is also how `.bgcode` files get onto the printer (see "Binary G-code" below).
 - Gap: flashing needs a connection with the printer's profile. A board with broken firmware may
   never connect, so add "flash on port ..." for a disconnected printer.
 
@@ -290,6 +291,52 @@ Later ideas, not planned yet:
   tester's UI; or embed the tester as it is (Web Serial browsers only); or also drive the test
   moves and apply the result (FT_MOTION G-codes, then `M500`). Needs the tester's author; check its
   license before bundling anything.
+
+### Binary G-code (.bgcode)
+
+Marlin PR #29011 (ellensp, open since 2026-12-07, not merged) adds `BINARY_GCODE`: printing
+PrusaSlicer's `.bgcode` files from SD or USB drive, decoded on the printer (heatshrink + MeatPack,
+CRC32 per block). 32-bit boards only. M115 reports `Cap:BINARY_GCODE:1`. Files show on the card as
+8.3 `.BGC`. A plain `M28` can't upload them (it saves text lines); serial upload needs
+`BINARY_FILE_TRANSFER` (`M28 B1`), sent without the transfer's own compression.
+
+What OctoPrint does with them today (checked in OctoPrint 2.0.2's `serial_connector`; 1.11's
+`comm.py` still to check):
+
+- Uploads with an unknown extension are refused; `.gcode`, `.gco`, `.g`, `.gc~` are the machinecode
+  types. Plugins add types with the `octoprint.filemanager.extension_tree` hook.
+- The printer's SD file list (M20) keeps only machinecode names, so `.BGC` files on the card are
+  hidden from OctoPrint.
+- "Upload to SD" streams the file as text lines after `M28` (`startFileTransfer`), which would
+  corrupt a binary file. Printing from OctoPrint's own storage streams lines too.
+- The third-party BGCode plugin (jneilliii) converts each upload to text with libbgcode; that's the
+  opposite of what a `BINARY_GCODE` printer wants.
+
+Plan (after #29011 merges; needs binary file transfer from phase 2):
+
+- Accept `.bgcode` / `.bgc` uploads as their own file type, **not** machinecode, so OctoPrint never
+  tries to stream, analyse or text-upload them.
+- **Send to printer**: upload with `M28 B1` when M115 reports both `BINARY_GCODE` and
+  `BINARY_FILE_TRANSFER`; then start it on the printer (`M23`/`M24`) if asked. Explain what's
+  missing when a printer lacks either.
+- **Printer's card**: list and start `.BGC` files ourselves (M20, `M23`/`M24`), since OctoPrint's SD
+  list hides them; progress from `M27`.
+- Show the file's metadata block (print time, filament, slicer settings) and thumbnail, which
+  OctoPrint's analysis can't read; the format spec and Marlin's `bgcode.py` describe the blocks.
+- For printers without `BINARY_GCODE`: offer to convert to text G-code (Marlin's `bgcode.py` is
+  GPL, written from the spec; needs `heatshrink2`, a compiled package: check wheels for the Pi).
+- Coexist with the BGCode plugin: detect it and avoid registering the same extensions twice.
+- Why accepting the extension isn't enough: OctoPrint reads every line it streams and acts on it.
+  2.0.2's `serial_connector` strips comments, applies the G-code hooks, and tracks state from the
+  commands it sends (`T`, `G28`, `G0`/`G1`, `G90`/`G91`, `M82`/`M83`, `M104`/`M109`, `M140`/`M190`,
+  `M106`/`M107`, `M73`, `M114`, ...); its analysis and the G-code viewer read the file too. A binary
+  file can't go through that, so `.bgcode` prints only from the printer's card. OctoPrint then knows
+  only what the printer reports: progress from `M27` (bytes of decoded G-code, per #29011),
+  temperatures and position from the usual reports. No viewer, layer or tool tracking; our metadata
+  block reading gives back the time and filament estimates and the thumbnail.
+- To check: the extension hook and upload path on 1.11; how the Files list shows a non-printable
+  type; whether `M28 B1` can be driven while OctoPrint holds the port (else disconnect, transfer,
+  reconnect, as the avrdude flash does).
 
 ### Documentation search (from Auto Build Marlin)
 
