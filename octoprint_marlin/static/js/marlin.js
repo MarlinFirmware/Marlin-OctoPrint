@@ -532,7 +532,7 @@ $(function () {
         };
 
         self.onTabChange = function (current) {
-            if (current === "#tab_plugin_marlin" && !self.fwReleases().length) self.loadReleases();
+            if (current === "#marlin" && !self.fwReleases().length) self.loadReleases();
         };
 
         // ~~ OctoPrint callbacks
@@ -561,6 +561,6 @@ $(function () {
     OCTOPRINT_VIEWMODELS.push({
         construct: MarlinViewModel,
         dependencies: ["settingsViewModel", "loginStateViewModel", "accessViewModel"],
-        elements: ["#settings_plugin_marlin", "#tab_plugin_marlin"]
+        elements: ["#settings_plugin_marlin", "#marlin"]
     });
 });

@@ -105,7 +105,7 @@ class MarlinPlugin(
     def get_template_configs(self):
         return [
             {"type": "settings", "custom_bindings": True},
-            {"type": "tab", "name": "Marlin", "custom_bindings": True},
+            {"type": "tab", "name": "Marlin", "div": "marlin", "custom_bindings": True},  # URL #marlin
         ]
 
     def is_template_autoescaped(self):
