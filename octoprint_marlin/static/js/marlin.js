@@ -149,7 +149,9 @@ $(function () {
                 .fail(function (xhr) {
                     new PNotify({
                         title: gettext("Marlin"),
+                        title_escape: true,
                         text: self._errorText(xhr),
+                        text_escape: true,
                         type: "error"
                     });
                 });
@@ -159,7 +161,8 @@ $(function () {
             // OctoPrint 2.x answers abort(400, description=...) with {"error": ...}, 1.x with an HTML page
             if (xhr && xhr.responseJSON && xhr.responseJSON.error) return xhr.responseJSON.error;
             var m = /<p>(.*?)<\/p>/.exec((xhr && xhr.responseText) || "");
-            return m ? $("<div>").html(m[1]).text() : gettext("The request failed.");
+            // DOMParser decodes the entities without running scripts or loading images
+            return m ? new DOMParser().parseFromString(m[1], "text/html").body.textContent : gettext("The request failed.");
         };
 
         // ~~ Actions
@@ -263,8 +266,10 @@ $(function () {
                 lines.join("<br>") +
                 "</p>";
 
+            // The text is HTML: every value in it is escaped above with _.escape
             var options = {
                 title: gettext("Marlin update available"),
+                title_escape: true,
                 text: text,
                 type: "info",
                 hide: false
