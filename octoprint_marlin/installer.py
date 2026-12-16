@@ -58,6 +58,7 @@ class Installer:
         self.catalog = BuildsCatalog(os.path.join(folder, "builds"), logger=self._logger)
         self._jobs = {}
         self._lock = threading.Lock()
+        self._flashing = None  # profile id while the printer's port belongs to the flashing tool
 
     # ~~ Helpers
 
@@ -103,6 +104,18 @@ class Installer:
 
     def jobs(self):
         return {pid: job.as_dict() for pid, job in self._jobs.items()}
+
+    def refuse_connect(self):
+        """True while a flash owns the serial port, so OctoPrint must not connect to it."""
+        profile_id = self._flashing
+        if profile_id is None:
+            return False
+        job = self._jobs.get(profile_id)
+        if job:
+            job.log.append("Not connecting while flashing: OctoPrint reconnects when it's done")
+            del job.log[:-LOG_LINES]
+            self._push_job(profile_id)
+        return True
 
     def _serial_connection(self):
         """(port, baudrate) of the current serial connection, or (None, None)."""
@@ -278,16 +291,20 @@ class Installer:
 
         job.message = "Disconnecting the printer"
         self._push_job(profile_id)
-        printer.disconnect()
-        time.sleep(1)
+        self._flashing = profile_id  # from here until the reconnect, refuse other connects (see refuse_connect)
+        try:
+            printer.disconnect()
+            time.sleep(1)
 
-        job.message = "Flashing with avrdude"
-        self._push_job(profile_id)
-        log("$ " + " ".join(args))
-        self._logger.info("Profile %s: %s", profile_id, " ".join(args))
-        code, tail = run_tool(args, on_line=log, timeout=300)
+            job.message = "Flashing with avrdude"
+            self._push_job(profile_id)
+            log("$ " + " ".join(args))
+            self._logger.info("Profile %s: %s", profile_id, " ".join(args))
+            code, tail = run_tool(args, on_line=log, timeout=300)
 
-        time.sleep(RECONNECT_DELAY_SECS)  # the board resets after flashing
+            time.sleep(RECONNECT_DELAY_SECS)  # the board resets after flashing
+        finally:
+            self._flashing = None
         log("Reconnecting to {} at {}".format(port, baudrate))
         try:
             printer.connect(port=port, baudrate=baudrate, profile=profile_id)

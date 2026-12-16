@@ -331,6 +331,14 @@ class MarlinPlugin(
         if self._installer:
             self._send_message({"type": "jobs", "jobs": self._installer.jobs()}, settings_only=True)
 
+    ##~~ Printer connect hook: keep OctoPrint off the serial port while it is being flashed
+
+    def handle_connect(self, *args, **kwargs):
+        if self._installer and self._installer.refuse_connect():
+            self._logger.warning("Refused a printer connect: the printer is being flashed")
+            return True  # "handled": OctoPrint doesn't connect
+        return False
+
     ##~~ Software Update hook
 
     def get_update_information(self):
@@ -358,4 +366,5 @@ def __plugin_load__():
     global __plugin_hooks__
     __plugin_hooks__ = {
         "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information,
+        "octoprint.printer.handle_connect": __plugin_implementation__.handle_connect,
     }
