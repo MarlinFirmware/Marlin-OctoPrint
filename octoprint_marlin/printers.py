@@ -25,7 +25,7 @@ import logging
 import os
 import tempfile
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
 FIRMWARE_TYPES = ("marlin", "other", "unknown")
 
@@ -75,7 +75,7 @@ class PrinterStore:
                 "machine_type": firmware_data.get("MACHINE_TYPE"),
                 "uuid": firmware_data.get("UUID"),
                 "source_code_url": firmware_data.get("SOURCE_CODE_URL"),
-                "seen": (now or datetime.utcnow()).replace(microsecond=0).isoformat() + "Z",
+                "seen": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }
         )
         with self._lock:

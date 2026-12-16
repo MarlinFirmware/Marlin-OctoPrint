@@ -14,7 +14,7 @@ import os
 import threading
 import time
 import warnings
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .builds import BuildsCatalog, download_build, match_configs, release_of_branch
 from .flashing import avrdude_args, find_avrdude, install_methods, is_flashable_port, run_tool
@@ -216,7 +216,7 @@ class Installer:
             "release": chosen["release"],
             "config": chosen["config"],
             "env": chosen["env"],
-            "downloaded": datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+            "downloaded": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         self._store.set_download(profile_id, download)
         job.ok = True
