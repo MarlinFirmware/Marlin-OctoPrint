@@ -164,7 +164,7 @@ class MarlinPlugin(
     def on_api_get(self, request):
         if not Permissions.STATUS.can():
             flask.abort(403)
-        return flask.jsonify(self._state())
+        return flask.jsonify(self._state(include_jobs=Permissions.SETTINGS.can()))
 
     def on_api_command(self, command, data):
         if not Permissions.SETTINGS.can():
@@ -273,7 +273,8 @@ class MarlinPlugin(
         # profile when a printer really is connected
         return None if self._printer.is_closed_or_error() else self._current_profile_id()
 
-    def _state(self):
+    def _state(self, include_jobs=True):
+        """Everything the UI shows. Jobs (with their flashing logs) only for users with SETTINGS."""
         include_pre = self._settings.get_boolean(["include_prereleases"])
         releases = parse_releases(self._cache.releases) if self._cache else []
         connected_id = self._connected_profile_id()
@@ -302,7 +303,7 @@ class MarlinPlugin(
         stable = [r for r in releases if not r["prerelease"]]
         return {
             "printers": printers,
-            "jobs": self._installer.jobs() if self._installer else {},
+            "jobs": (self._installer.jobs() if self._installer else {}) if include_jobs else None,
             "releases": {
                 "count": len(releases),
                 "fetched": self._cache.fetched if self._cache else 0,
@@ -315,11 +316,20 @@ class MarlinPlugin(
             },
         }
 
-    def _push_state(self):
+    def _send_message(self, data, settings_only=False):
+        """Send a plugin message to the users allowed to see it: STATUS, or SETTINGS for firmware jobs."""
         try:
-            self._plugin_manager.send_plugin_message(self._identifier, {"type": "state", "state": self._state()})
+            permission = Permissions.SETTINGS if settings_only else Permissions.STATUS
+            self._plugin_manager.send_plugin_message(self._identifier, data, permissions=[permission])
         except Exception:
-            self._logger.exception("Could not send the plugin state to clients")
+            self._logger.exception("Could not send a plugin message to clients")
+
+    def _push_state(self):
+        if self._store is None:
+            return
+        self._send_message({"type": "state", "state": self._state(include_jobs=False)})
+        if self._installer:
+            self._send_message({"type": "jobs", "jobs": self._installer.jobs()}, settings_only=True)
 
     ##~~ Software Update hook
 

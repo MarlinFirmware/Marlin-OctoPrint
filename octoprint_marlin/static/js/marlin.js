@@ -134,7 +134,7 @@ $(function () {
                 })
             );
 
-            self.jobs(state.jobs || {});
+            if (state.jobs) self.jobs(state.jobs); // only sent to users with SETTINGS
             self.notify(state.printers);
         };
 
@@ -566,6 +566,7 @@ $(function () {
             if (plugin !== "marlin" || !data) return;
             if (!self.loginState.hasPermission(self.access.permissions.STATUS)) return;
             if (data.type === "state") self.applyState(data.state);
+            else if (data.type === "jobs") self.jobs(data.jobs || {});
             else if (data.type === "job" || data.type === "log") self._onJobMessage(data);
         };
     }

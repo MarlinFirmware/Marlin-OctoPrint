@@ -8,6 +8,8 @@ progress to the UI with plugin messages:
 
   {"type": "job", "profile": id, "job": {...}}     status changes (see Job.as_dict)
   {"type": "log", "profile": id, "line": "..."}    tool output while flashing
+
+Both go only to users with the SETTINGS permission, the ones who can download and flash.
 """
 
 import os
@@ -65,7 +67,7 @@ class Installer:
 
     def _send(self, message):
         try:
-            self._plugin._plugin_manager.send_plugin_message(self._plugin._identifier, message)
+            self._plugin._send_message(message, settings_only=True)
         except Exception:
             self._logger.exception("Could not send a plugin message")
 
