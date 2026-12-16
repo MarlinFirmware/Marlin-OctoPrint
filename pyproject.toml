@@ -7,7 +7,7 @@ name = "OctoPrint-Marlin"
 version = "0.1.2"
 description = "Marlin firmware for your printers: version tracking, release alerts, and firmware download and install from MarlinBuilds"
 authors = [
-    {name = "Scott Lahteine", email = "thinkyhead@users.noreply.github.com"}
+    {name = "Scott Lahteine", email = "marlin-octoprint@thinkyhead.com"}
 ]
 readme = {file = "README.md", content-type = "text/markdown"}
 dynamic = [
