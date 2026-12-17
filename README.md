@@ -18,8 +18,8 @@ Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADM
 
 **Requirements:** OctoPrint 1.11 or newer. Tested on 1.11.8 and 2.0.2.
 
-**Status:** first release. Flashing from OctoPrint is experimental: so far it has only been
-tested against a simulated printer, not real boards.
+**Status:** early release. Flashing AVR boards over USB with avrdude has been tested on a real
+printer, but on few boards so far, so it is still marked experimental.
 
 Settings > Marlin lists your printers and the updates for each; the release check interval,
 whether to include prereleases, and the avrdude path are set there too.

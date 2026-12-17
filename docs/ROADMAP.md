@@ -194,7 +194,7 @@ command, tool runner), `installer.py` (OctoPrint glue, jobs), the **Marlin** tab
   `dev/fake_avrdude.py` (set as `avrdude_path`; "flashes" a new version the fake printer then
   reports). Tested: real 2.1.3 downloads (AVR and STM32, checksums verified), the flash flow
   end to end, failure and refusal paths, the UI flow.
-- Not tested: a real board (avrdude against a real bootloader), OctoPi.
+- Tested on a real AVR printer (avrdude against a real bootloader). Not tested: OctoPi.
 
 ## Phase 3: configuration management
 
