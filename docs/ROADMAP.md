@@ -285,8 +285,8 @@ in Chrome). `postMessage` works between the windows in both directions.
    The port is opened exclusively, so OctoPrint can't take it for a printer while it's in use. It is
    NOT added to OctoPrint's blocklist: `/dev/ttyACM0` can be the printer the next time.
 3. **Sweep from the host** with the live spectrum: `M495 X S`, abort with `M496`. Sent by hand from the
-   terminal it already works with part 2. Before offering it as a button, Marlin needs the fix on
-   branch `bf2_resonance_dir`: with standard motion, the move after a sweep can go the wrong way. Needs
+   terminal it already works with part 2. Before offering it as a button, Marlin needs the fix in
+   MarlinFirmware/Marlin#29131: with standard motion, the move after a sweep can go the wrong way. Needs
    `RESONANCE_TEST` (off by default, 32-bit, `EMERGENCY_PARSER`). Marlin doesn't say when the sweep
    ends (5-100 Hz takes about 173 s after homing) and M115 doesn't list the feature; both can be
    added in a patch release. Not while printing; warn that it homes and shakes the machine.
