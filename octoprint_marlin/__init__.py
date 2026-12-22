@@ -12,7 +12,8 @@ when a newer Marlin release is available for it. See docs/ROADMAP.md for the pla
   flashing.py   install methods and flashing tools (avrdude, ...)
   installer.py  OctoPrint glue for picking, downloading and flashing a build
   shaping.py    input shaping reports and G-code (M493, M593)
-  tuning.py     OctoPrint glue for reading and setting the input shapers
+  accelerometer.py  reads a USB accelerometer on the OctoPrint host
+  tuning.py     OctoPrint glue for reading and setting the input shapers, and for the accelerometer
 """
 
 import os
@@ -27,7 +28,7 @@ from octoprint.util import RepeatedTimer
 from .installer import Installer, UserError
 from .printers import FIRMWARE_TYPES, PrinterStore
 from .releases import ReleaseCache
-from .tuning import ShaperTuning
+from .tuning import HostAccelerometer, ShaperTuning
 from .versions import parse_firmware_name, parse_releases, parse_version, release_info, summarize
 
 TIMER_INTERVAL_SECS = 15 * 60  # how often to see whether a release check is due
@@ -49,6 +50,7 @@ class MarlinPlugin(
         self._timer = None
         self._installer = None
         self._tuning = None
+        self._accelerometer = None
         self._check_lock = threading.Lock()
 
     ##~~ StartupPlugin / ShutdownPlugin
@@ -59,6 +61,7 @@ class MarlinPlugin(
         self._cache = ReleaseCache(os.path.join(folder, "releases.json"), logger=self._logger)
         self._installer = Installer(self)
         self._tuning = ShaperTuning(self)
+        self._accelerometer = HostAccelerometer(self)
         self._timer = RepeatedTimer(TIMER_INTERVAL_SECS, self._check_if_due, run_first=True, daemon=True)
         self._timer.start()
         self._logger.info(
@@ -71,6 +74,8 @@ class MarlinPlugin(
     def on_shutdown(self):
         if self._timer:
             self._timer.cancel()
+        if self._accelerometer:
+            self._accelerometer.stop()
 
     ##~~ SettingsPlugin
 
@@ -83,6 +88,7 @@ class MarlinPlugin(
             "avrdude_path": "",  # empty: use the avrdude on PATH
             # Opened in its own window: Web Serial needs https, and OctoPrint usually has plain http
             "resonance_tester_url": "https://dbuezas.github.io/usb-Input-shaper-calibrator/",
+            "accelerometer_port": "",  # the one used last; pyserial URLs (socket://...) work too
         }
 
     def get_settings_version(self):
@@ -169,6 +175,10 @@ class MarlinPlugin(
             "shaping_read": ["profile"],
             "shaping_plan": ["profile", "results"],  # + optional "enable_ftm", "save"
             "shaping_apply": ["profile", "results"],  # + optional "enable_ftm", "save"
+            "accel_ports": [],
+            "accel_start": ["port"],
+            "accel_keep": [],  # sent while the data is used, else reading stops
+            "accel_stop": [],
         }
 
     def is_api_protected(self):
@@ -194,6 +204,20 @@ class MarlinPlugin(
                 return flask.jsonify({"branch": data["branch"], "builds": self._installer.builds(data["branch"])})
         except (IOError, OSError) as exc:
             flask.abort(400, description="MarlinBuilds: {}".format(exc))
+
+        if command == "accel_ports":
+            return flask.jsonify(self._accelerometer.ports())
+        if command in ("accel_start", "accel_keep", "accel_stop"):
+            try:
+                if command == "accel_start":
+                    self._accelerometer.start(data["port"])
+                elif command == "accel_keep":
+                    self._accelerometer.keep()
+                else:
+                    self._accelerometer.stop()
+            except UserError as exc:
+                flask.abort(400, description=str(exc))
+            return flask.jsonify(self._accelerometer.as_dict())
 
         profile_id = data.get("profile")
         if profile_id not in self._printer_profile_manager.get_all():

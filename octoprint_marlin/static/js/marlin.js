@@ -311,7 +311,8 @@ $(function () {
             possibleMatch: gettext("possible match"),
             noMatch: gettext("No build matches the name this printer reports. Pick one below."),
             noName: gettext("Connect the printer to get suggestions, or pick a build below."),
-            choose: gettext("Choose...")
+            choose: gettext("Choose..."),
+            noAccel: gettext("(none)")
         };
 
         self.jobs = ko.observable({}); // profile id -> job (see installer.py)
@@ -609,11 +610,73 @@ $(function () {
             return ko.unwrap(self.pluginSettings().resonance_tester_url);
         };
 
-        // Tell the tester which shapers and sample rate this firmware has
+        // ~~ Accelerometer on the OctoPrint host: the backend reads it, this passes the data to the tester
+
+        self.accel = ko.observable({ port: null, running: false, error: null });
+        self.accelPorts = ko.observableArray([]);
+        self.accelPort = ko.observable();
+        self._accelWanted = false; // this page's tester asked for the data
+        self._accelMessages = 0;
+
+        self.loadAccelPorts = function () {
+            if (!self.canEdit()) return;
+            OctoPrint.simpleApiCommand("marlin", "accel_ports", {}).done(function (r) {
+                var known = _.find(r.ports, "known");
+                var want = self.accelPort() || r.chosen || (known && known.port);
+                self.accelPorts(r.ports);
+                self.accelPort(_.any(r.ports, { port: want }) ? want : undefined);
+            });
+        };
+
+        self._toTester = function (message) {
+            if (self._tester && !self._tester.closed) {
+                self._tester.postMessage(message, new URL(self._testerUrl()).origin);
+            }
+        };
+
+        self._sendAccelState = function (state) {
+            self._toTester({ type: "resonance-tester:accel-state", running: state.running, error: state.error });
+        };
+
+        self._startAccel = function () {
+            self._accelWanted = true;
+            OctoPrint.simpleApiCommand("marlin", "accel_start", { port: self.accelPort() }).fail(function (xhr) {
+                self._accelWanted = false;
+                self._sendAccelState({ running: false, error: self._errorText(xhr) });
+            });
+        };
+
+        self._stopAccel = function () {
+            if (!self._accelWanted) return;
+            self._accelWanted = false;
+            OctoPrint.simpleApiCommand("marlin", "accel_stop", {});
+        };
+
+        self._onAccelState = function (state) {
+            self.accel(state);
+            if (self._accelWanted) self._sendAccelState(state);
+            if (!state.running) self._accelWanted = false;
+        };
+
+        self._onAccelData = function (base64) {
+            if (!self._accelWanted) return;
+            if (!self._tester || self._tester.closed) {
+                self._stopAccel();
+                return;
+            }
+            var text = atob(base64);
+            var data = new Uint8Array(text.length);
+            for (var i = 0; i < text.length; i++) data[i] = text.charCodeAt(i);
+            self._toTester({ type: "resonance-tester:accel-data", data: data });
+            // Counted, not timed: browsers slow down the timers of a page in the background
+            if (++self._accelMessages % 100 === 0) OctoPrint.simpleApiCommand("marlin", "accel_keep", {});
+        };
+
+        // Tell the tester which shapers and sample rate this firmware has, and if there's an accelerometer here
         self._sendHostInfo = function () {
             if (!self._tester || self._tester.closed) return;
             var s = self.shaping();
-            var info = { type: "resonance-tester:host", name: "OctoPrint" };
+            var info = { type: "resonance-tester:host", name: "OctoPrint", accelerometer: !!self.accelPort() };
             if (self.shapingReport()) {
                 if (s.shapers) info.shapers = s.shapers;
                 if (s.report.ftm && s.report.ftm.fs) info.ftmFs = s.report.ftm.fs;
@@ -635,7 +698,12 @@ $(function () {
             if (!self._tester || e.source !== self._tester || !e.data) return;
             if (e.origin !== new URL(self._testerUrl()).origin) return;
             if (e.data.type === "resonance-tester:ready") {
+                self._stopAccel(); // left over if the tester was reloaded
                 self._sendHostInfo();
+            } else if (e.data.type === "resonance-tester:accel-start") {
+                self._startAccel();
+            } else if (e.data.type === "resonance-tester:accel-stop") {
+                self._stopAccel();
             } else if (e.data.type === "resonance-tester:results") {
                 self.shaperEnableFtm(false);
                 self.shaperSave(false);
@@ -680,6 +748,7 @@ $(function () {
             }
         );
         self.shapingReport.subscribe(self._sendHostInfo);
+        self.accelPort.subscribe(self._sendHostInfo);
 
         self.shaperProblems = ko.pureComputed(function () {
             var plan = self.shaperPlan();
@@ -716,6 +785,7 @@ $(function () {
 
         self.onTabChange = function (current) {
             if (current === "#marlin" && !self.fwReleases().length) self.loadReleases();
+            if (current === "#marlin" && !self.accelPorts().length) self.loadAccelPorts();
         };
 
         // ~~ OctoPrint callbacks
@@ -739,6 +809,8 @@ $(function () {
             if (data.type === "state") self.applyState(data.state);
             else if (data.type === "jobs") self.jobs(data.jobs || {});
             else if (data.type === "shaping") self.shaping(data.shaping);
+            else if (data.type === "accel") self._onAccelState(data.accel);
+            else if (data.type === "accel_data") self._onAccelData(data.data);
             else if (data.type === "job" || data.type === "log") self._onJobMessage(data);
         };
     }

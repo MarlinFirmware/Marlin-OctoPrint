@@ -25,6 +25,7 @@ def test_settings_defaults():
         "include_prereleases": False,
         "avrdude_path": "",
         "resonance_tester_url": "https://dbuezas.github.io/usb-Input-shaper-calibrator/",
+        "accelerometer_port": "",
     }
 
 
@@ -34,4 +35,5 @@ def test_api_commands():
         "set_version", "use_detected", "dismiss", "check_now",
         "builds_releases", "builds_list", "builds_suggest", "select_build", "clear_build", "download", "flash",
         "shaping_read", "shaping_plan", "shaping_apply",
+        "accel_ports", "accel_start", "accel_keep", "accel_stop",
     }

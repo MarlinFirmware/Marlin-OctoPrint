@@ -19,7 +19,8 @@ package `octoprint_marlin`) for printers running Marlin firmware.
     octoprint_marlin/flashing.py     install methods, avrdude command, tool runner (pure)
     octoprint_marlin/installer.py    OctoPrint glue: pick/download/flash jobs (needs OctoPrint)
     octoprint_marlin/shaping.py      input shaping: M493/M503 replies, result checks, G-code (pure)
-    octoprint_marlin/tuning.py       OctoPrint glue: read and set the input shapers (needs OctoPrint)
+    octoprint_marlin/accelerometer.py  reads a USB accelerometer on the OctoPrint host (pure)
+    octoprint_marlin/tuning.py       OctoPrint glue: input shapers, accelerometer (needs OctoPrint)
     octoprint_marlin/templates/      Jinja2 templates (autoescaped; use |safe only where needed)
     octoprint_marlin/static/         js/ css/ less/ assets
     tests/                           pytest; conftest.py imports the pure modules top-level
@@ -53,6 +54,9 @@ All commands run from the repo root; `task` may be `uvx --from go-task-bin task`
    Stop the fake printer by PID afterwards and undo the two settings.
 7. Resonance Tester: serve a local build (`pnpm build && pnpm exec vite preview`) and set
    `plugins.marlin.resonance_tester_url` to it. Its **Simulate** button replaces the accelerometer.
+   For the accelerometer on the host, start MarlinSimUI with `--accel-port 8203` and set
+   `plugins.marlin.accelerometer_port` to `socket://host.docker.internal:8203`: it follows the simulated
+   printer, so an `M495` sweep finds its resonance (55 Hz on X, 42 Hz on Y).
    Open OctoPrint by its LAN address too: localhost counts as secure and hides Web Serial problems.
 8. OctoPrint 1.11 (still supported): run a throwaway second instance on its own volume,
    `OCTOPRINT_PORT=5051 OCTOPRINT_IMAGE=octoprint/octoprint:latest docker compose -p mh-octo111

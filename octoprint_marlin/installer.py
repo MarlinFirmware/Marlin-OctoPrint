@@ -117,7 +117,7 @@ class Installer:
             self._push_job(profile_id)
         return True
 
-    def _serial_connection(self):
+    def serial_connection(self):
         """(port, baudrate) of the current serial connection, or (None, None)."""
         printer = self._plugin._printer
         try:
@@ -271,7 +271,7 @@ class Installer:
             raise UserError("Connect to this printer first: avrdude uses its serial port")
         if printer.is_printing() or printer.is_paused():
             raise UserError("The printer is busy printing")
-        port, baudrate = self._serial_connection()
+        port, baudrate = self.serial_connection()
         if not is_flashable_port(port):
             raise UserError("The printer isn't connected through a USB serial port ({})".format(port))
         avrdude = find_avrdude(self._plugin._settings.get(["avrdude_path"]))

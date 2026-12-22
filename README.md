@@ -16,7 +16,7 @@ from SD. More install methods and building from source with PlatformIO are next.
 
 It also sets input shapers: it opens the
 [Marlin USB Resonance Tester](https://github.com/dbuezas/usb-Input-shaper-calibrator), which measures
-resonance with a USB accelerometer, and sends the shapers you pick to the printer after you check
+resonance with a USB accelerometer (on the OctoPrint host or on your computer), and sends the shapers you pick to the printer after you check
 the G-code.
 
 Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).

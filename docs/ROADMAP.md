@@ -277,11 +277,16 @@ in Chrome). `postMessage` works between the windows in both directions.
    shapers and FTM_FS the firmware has, and gets shapers back as numbers. `shaping.py` checks them
    and makes the G-code (M493 and/or M593), which the user sees before it is sent.
    Messages: see `UI/src/host.ts` in the tester.
-2. **Accelerometer on the OctoPrint host**, the usual place for it: the backend reads the USB
-   accelerometer (230400 baud, 6-byte packets, about 19 KB/s; `serial-protocol.ts`), sends it over
-   the websocket, and the tab passes it to the tester window as a new data source. No Web Serial, so
-   any browser works. Keep OctoPrint's port autodetection off the accelerometer.
-3. **Sweep from the host** with the live spectrum: `M495 X S`, abort with `M496`. Needs
+2. **Accelerometer on the OctoPrint host** (done; needs the tester's `host-accelerometer` branch,
+   which builds on #13, merged and deployed; not tried with a real board yet). `accelerometer.py`
+   reads the board (230400 baud, 19 KB/s) and `tuning.py` sends the bytes over the websocket about
+   20 times a second. The tab passes them to the tester's window, so any browser works.
+   Reading stops when the tester is closed, or 30 s after the browser last asked for more.
+   The port is opened exclusively, so OctoPrint can't take it for a printer while it's in use. It is
+   NOT added to OctoPrint's blocklist: `/dev/ttyACM0` can be the printer the next time.
+3. **Sweep from the host** with the live spectrum: `M495 X S`, abort with `M496`. Sent by hand from the
+   terminal it already works with part 2. Before offering it as a button, Marlin needs the fix on
+   branch `bf2_resonance_dir`: with standard motion, the move after a sweep can go the wrong way. Needs
    `RESONANCE_TEST` (off by default, 32-bit, `EMERGENCY_PARSER`). Marlin doesn't say when the sweep
    ends (5-100 Hz takes about 173 s after homing) and M115 doesn't list the feature; both can be
    added in a patch release. Not while printing; warn that it homes and shakes the machine.

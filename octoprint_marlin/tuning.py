@@ -1,19 +1,88 @@
 # coding=utf-8
 """
-Input shaping on the connected printer: read its settings and set new shapers (OctoPrint glue).
+Input shaping on the connected printer: read its settings, set new shapers, and pass on the data of a
+USB accelerometer on the OctoPrint host (OctoPrint glue).
 
 shaping.py has the G-code and the checks. Reading sends a few G-codes and collects the replies in a
 thread; the UI gets {"type": "shaping", "shaping": {...}} plugin messages (see as_dict), only for
 users with the SETTINGS permission.
+
+accelerometer.py reads the accelerometer. The UI gets {"type": "accel", "accel": {...}} when its state
+changes and {"type": "accel_data", "data": <base64>} about 20 times a second, and passes them to the
+resonance tester's window.
 """
 
+import base64
 import threading
 
 from . import shaping
+from .accelerometer import BAUD_RATE, READ_TIMEOUT_SECS, AccelerometerReader, is_known_board
 from .installer import UserError
 
 READ_TIMEOUT_SECS = 15
 MAX_LINES = 1000
+
+ACCEL_ERRORS = {
+    "no-data": "The accelerometer sends no data",
+    "not-accelerometer": "This port doesn't send accelerometer data. Is the board flashed with the tester's firmware?",
+}
+
+
+def _open_serial(port):
+    import serial  # comes with OctoPrint
+
+    kwargs = {"baudrate": BAUD_RATE, "timeout": READ_TIMEOUT_SECS}
+    if "://" not in port:
+        kwargs["exclusive"] = True  # so OctoPrint can't take it for a printer meanwhile
+    return serial.serial_for_url(port, **kwargs)
+
+
+class HostAccelerometer:
+    def __init__(self, plugin):
+        self._plugin = plugin
+        self._reader = AccelerometerReader(_open_serial, self._on_data, self._push, plugin._logger)
+
+    def as_dict(self):
+        state = self._reader.as_dict()
+        state["error"] = ACCEL_ERRORS.get(state["error"], state["error"])
+        return state
+
+    def _push(self):
+        self._plugin._send_message({"type": "accel", "accel": self.as_dict()}, settings_only=True)
+
+    def _on_data(self, data):
+        message = {"type": "accel_data", "data": base64.b64encode(data).decode("ascii")}
+        self._plugin._send_message(message, settings_only=True)
+
+    def ports(self):
+        """Ports an accelerometer can be on, likely ones first, and the one chosen last time."""
+        from serial.tools import list_ports
+
+        chosen = self._plugin._settings.get(["accelerometer_port"]) or ""
+        printer_port, _ = self._plugin._installer.serial_connection()
+        ports = [
+            {"port": p.device, "label": "{} ({})".format(p.device, p.description), "known": is_known_board(p.vid, p.pid)}
+            for p in list_ports.comports()
+            if p.device != printer_port and p.vid is not None
+        ]
+        ports.sort(key=lambda p: (not p["known"], p["port"]))
+        if chosen and chosen != printer_port and chosen not in [p["port"] for p in ports]:
+            ports.append({"port": chosen, "label": chosen, "known": False})
+        return {"ports": ports, "chosen": chosen}
+
+    def start(self, port):
+        if port not in [p["port"] for p in self.ports()["ports"]]:
+            raise UserError("This port isn't available")
+        if port != self._plugin._settings.get(["accelerometer_port"]):
+            self._plugin._settings.set(["accelerometer_port"], port)
+            self._plugin._settings.save()
+        self._reader.start(port)
+
+    def keep(self):
+        self._reader.keep()
+
+    def stop(self):
+        self._reader.stop()
 
 
 class ShaperTuning:

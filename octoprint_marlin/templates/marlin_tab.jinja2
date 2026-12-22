@@ -151,8 +151,17 @@
     <!-- ko with: selected -->
     <div class="marlin-shaping" data-bind="visible: $root.canEdit">
         <h4>{{ _('Input shaping') }}</h4>
-        <p class="muted"><small>{{ _('Measure the resonance of your printer with a USB accelerometer plugged into this computer, then set the input shapers here. The Resonance Tester opens in its own window and needs Chrome, Edge or Opera.') }}
+        <p class="muted"><small>{{ _('Measure the resonance of your printer with a USB accelerometer, then set the input shapers here. The Resonance Tester opens in its own window. With the accelerometer on the computer that runs OctoPrint, any browser works. Plugged into this computer, it needs Chrome, Edge or Opera.') }}
             <a href="https://marlinfw.org/docs/features/input_shaping.html" target="_blank" rel="noopener noreferrer">{{ _('About input shaping') }}</a></small></p>
+
+        <form class="form-inline">
+            <label>{{ _('Accelerometer on the OctoPrint host') }}
+                <select class="input-xlarge" data-bind="options: $root.accelPorts, optionsText: 'label', optionsValue: 'port', value: $root.accelPort, optionsCaption: $root.txt.noAccel, valueAllowUnset: true"></select>
+            </label>
+            <button class="btn" type="button" title="{{ _('Look for ports again')|edq }}" data-bind="click: $root.loadAccelPorts"><i class="fa fa-refresh"></i></button>
+            <span class="label label-success" data-bind="visible: $root.accel().running">{{ _('reading') }}</span>
+        </form>
+        <div class="text-error" data-bind="visible: $root.accel().error, text: $root.accel().error"></div>
 
         <button class="btn" data-bind="click: $root.openTester, enable: connected"><i class="fa fa-external-link"></i> {{ _('Open the Resonance Tester') }}</button>
         <button class="btn" data-bind="click: $root.readShaping, enable: connected && !$root.shaping().reading">
