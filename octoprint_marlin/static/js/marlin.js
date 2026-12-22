@@ -135,6 +135,7 @@ $(function () {
             );
 
             if (state.jobs) self.jobs(state.jobs); // only sent to users with SETTINGS
+            if (state.shaping) self.shaping(state.shaping);
             self.notify(state.printers);
         };
 
@@ -543,6 +544,176 @@ $(function () {
             self.jobs(jobs);
         };
 
+        // ~~ Input shaping: the Resonance Tester runs in its own window and sends the shapers here
+
+        self.shaping = ko.observable({ reading: false, report: null, shapers: null, error: null });
+        self.shaperResults = ko.observable(); // {x: {type, fHz, zeta, vtol}, ...} from the tester
+        self.shaperPlan = ko.observable(); // what the backend makes of them, see shaping.py plan()
+        self.shaperPlanError = ko.observable();
+        self.shaperEnableFtm = ko.observable(false);
+        self.shaperSave = ko.observable(false);
+        self._tester = null;
+
+        var SHAPER_NAMES = ["none", "ZV", "ZVD", "ZVDD", "ZVDDD", "EI", "2HEI", "3HEI", "MZV"]; // M493 C
+
+        // Only the settings of the printer that is shown
+        self.shapingReport = ko.pureComputed(function () {
+            var s = self.shaping();
+            return s.report && s.profile === self.selectedId() ? s.report : null;
+        });
+
+        self.shapingSummary = ko.pureComputed(function () {
+            var r = self.shapingReport();
+            if (!r) return "";
+            if (!r.ftm && _.isEmpty(r.standard)) {
+                return gettext("This firmware has no input shaping. Build it with FT_MOTION or INPUT_SHAPING_X / INPUT_SHAPING_Y.");
+            }
+            if (!r.ftm) return gettext("This firmware has input shaping for standard motion only (ZV).");
+            var lines = [r.ftm.active ? gettext("Fixed-Time Motion is on.") : gettext("Fixed-Time Motion is off.")];
+            lines.push(
+                r.ftm.shapers
+                    ? _.sprintf(gettext("Its shapers: %(list)s."), {
+                          list: _.map(r.ftm.shapers, function (c) {
+                              return SHAPER_NAMES[c] || c;
+                          }).join(", ")
+                      })
+                    : gettext("This Marlin version doesn't report which shapers it was built with.")
+            );
+            return lines.join(" ");
+        });
+
+        self.shapingRows = ko.pureComputed(function () {
+            var r = self.shapingReport();
+            if (!r) return [];
+            var ftmAxes = (r.ftm && r.ftm.axes) || {};
+            return _.map(
+                _.filter(["x", "y", "z"], function (a) {
+                    return ftmAxes[a] || r.standard[a];
+                }),
+                function (a) {
+                    var f = ftmAxes[a];
+                    var s = r.standard[a];
+                    var values = function (v) {
+                        return _.sprintf(gettext("%(freq)s Hz, damping %(zeta)s"), { freq: v.freq, zeta: v.zeta });
+                    };
+                    return {
+                        axis: a.toUpperCase(),
+                        ftm: !f ? "-" : f.code ? (SHAPER_NAMES[f.code] || f.code) + ", " + values(f) : gettext("none"),
+                        standard: !s ? "-" : s.freq ? "ZV, " + values(s) : gettext("none")
+                    };
+                }
+            );
+        });
+
+        self._testerUrl = function () {
+            return ko.unwrap(self.pluginSettings().resonance_tester_url);
+        };
+
+        // Tell the tester which shapers and sample rate this firmware has
+        self._sendHostInfo = function () {
+            if (!self._tester || self._tester.closed) return;
+            var s = self.shaping();
+            var info = { type: "resonance-tester:host", name: "OctoPrint" };
+            if (self.shapingReport()) {
+                if (s.shapers) info.shapers = s.shapers;
+                if (s.report.ftm && s.report.ftm.fs) info.ftmFs = s.report.ftm.fs;
+            }
+            self._tester.postMessage(info, new URL(self._testerUrl()).origin);
+        };
+
+        self.openTester = function (p) {
+            // Not "noopener": the tester answers through window.opener
+            self._tester = window.open(self._testerUrl(), "marlin_resonance_tester");
+            if (!self.shapingReport() && !self.shaping().reading) self.readShaping(p);
+        };
+
+        self.readShaping = function (p) {
+            self.command("shaping_read", { profile: p.id });
+        };
+
+        window.addEventListener("message", function (e) {
+            if (!self._tester || e.source !== self._tester || !e.data) return;
+            if (e.origin !== new URL(self._testerUrl()).origin) return;
+            if (e.data.type === "resonance-tester:ready") {
+                self._sendHostInfo();
+            } else if (e.data.type === "resonance-tester:results") {
+                self.shaperEnableFtm(false);
+                self.shaperSave(false);
+                self.shaperResults(e.data.results);
+            }
+        });
+
+        self._shaperArgs = function () {
+            return {
+                profile: self.selectedId(),
+                results: self.shaperResults(),
+                enable_ftm: self.shaperEnableFtm(),
+                save: self.shaperSave()
+            };
+        };
+
+        // The backend checks the shapers and makes the G-code; ask again when anything changes
+        self._planRequest = 0;
+        self.updateShaperPlan = function () {
+            var request = ++self._planRequest;
+            if (!self.shaperResults()) {
+                self.shaperPlan(null);
+                self.shaperPlanError(null);
+                return;
+            }
+            OctoPrint.simpleApiCommand("marlin", "shaping_plan", self._shaperArgs())
+                .done(function (plan) {
+                    if (request !== self._planRequest) return;
+                    self.shaperPlan(plan);
+                    self.shaperPlanError(null);
+                })
+                .fail(function (xhr) {
+                    if (request !== self._planRequest) return;
+                    self.shaperPlan(null);
+                    self.shaperPlanError(self._errorText(xhr));
+                });
+        };
+        _.each(
+            [self.shaperResults, self.shaperEnableFtm, self.shaperSave, self.shapingReport],
+            function (observable) {
+                observable.subscribe(self.updateShaperPlan);
+            }
+        );
+        self.shapingReport.subscribe(self._sendHostInfo);
+
+        self.shaperProblems = ko.pureComputed(function () {
+            var plan = self.shaperPlan();
+            var results = self.shaperResults();
+            if (!plan || !results) return [];
+            var texts = {
+                shaper: gettext("%(axis)s: this firmware was built without the %(type)s shaper."),
+                axis: gettext("%(axis)s: this firmware has no input shaping for this axis."),
+                zv_only: gettext("%(axis)s: this firmware only has the ZV shaper, not %(type)s.")
+            };
+            return _.map(plan.problems, function (p) {
+                return _.sprintf(texts[p.reason], {
+                    axis: p.axis.toUpperCase(),
+                    type: String((results[p.axis] || {}).type).toUpperCase()
+                });
+            });
+        });
+
+        self.canApplyShapers = ko.pureComputed(function () {
+            var plan = self.shaperPlan();
+            var p = self.selected();
+            return !!(self.canEdit() && p && p.connected && plan && plan.commands.length && !self.shaping().reading);
+        });
+
+        self.applyShapers = function () {
+            self.command("shaping_apply", self._shaperArgs()).done(function () {
+                self.shaperResults(null);
+            });
+        };
+
+        self.discardShapers = function () {
+            self.shaperResults(null);
+        };
+
         self.onTabChange = function (current) {
             if (current === "#marlin" && !self.fwReleases().length) self.loadReleases();
         };
@@ -567,6 +738,7 @@ $(function () {
             if (!self.loginState.hasPermission(self.access.permissions.STATUS)) return;
             if (data.type === "state") self.applyState(data.state);
             else if (data.type === "jobs") self.jobs(data.jobs || {});
+            else if (data.type === "shaping") self.shaping(data.shaping);
             else if (data.type === "job" || data.type === "log") self._onJobMessage(data);
         };
     }

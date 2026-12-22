@@ -263,9 +263,35 @@ answer as a readable table, so users don't need to look up what each line means.
 - Later: compare with another reading or with the config's defaults (`M502` values), edit a value
   and `M500` to save, export as a G-code file to restore.
 
-### Calibration and input shaping (links for now)
+### Input shaping with the Resonance Tester
 
-Decided (2026-12-08): for now the plugin **links** to the calibration tools; no integration yet.
+Decided (2026-12-21): integrate the Marlin USB Resonance Tester (David Buezas) in three parts.
+It replaces the "links only" decision of 2026-12-08 for this tool.
+
+The tester opens in **its own window**, not an iframe or a bundled copy: Web Serial needs a secure
+context, and OctoPrint is usually plain http on the LAN, which makes an iframe insecure too (checked
+in Chrome). `postMessage` works between the windows in both directions.
+
+1. **Results to the printer** (done; needs the tester's `host-integration` branch merged and
+   deployed). The plugin reads the shaping settings (`M493 V`, `M503`), tells the tester which
+   shapers and FTM_FS the firmware has, and gets shapers back as numbers. `shaping.py` checks them
+   and makes the G-code (M493 and/or M593), which the user sees before it is sent.
+   Messages: see `UI/src/host.ts` in the tester.
+2. **Accelerometer on the OctoPrint host**, the usual place for it: the backend reads the USB
+   accelerometer (230400 baud, 6-byte packets, about 19 KB/s; `serial-protocol.ts`), sends it over
+   the websocket, and the tab passes it to the tester window as a new data source. No Web Serial, so
+   any browser works. Keep OctoPrint's port autodetection off the accelerometer.
+3. **Sweep from the host** with the live spectrum: `M495 X S`, abort with `M496`. Needs
+   `RESONANCE_TEST` (off by default, 32-bit, `EMERGENCY_PARSER`). Marlin doesn't say when the sweep
+   ends (5-100 Hz takes about 173 s after homing) and M115 doesn't list the feature; both can be
+   added in a patch release. Not while printing; warn that it homes and shakes the machine.
+
+Firmware: Marlin up to 2.1.3.1 can't say which shapers it was built with, and `M493 C` accepts a
+missing one and then shapes nothing. Marlin branch `bf2_ftm_host_info` extends the `M493 V` reply:
+`FTM V2 FS:1000 C:0,1,2,8` (C codes). Without it the plugin offers all shapers and says so.
+
+### Calibration links
+
 A "Calibration" box in the Marlin tab with these links (all checked live on 2026-12-08):
 
 | Link | What it does |
@@ -286,11 +312,6 @@ Later ideas, not planned yet:
 
 - The three marlinfw.org generators produce G-code; a way to send the result straight to
   OctoPrint's file list (or print it) would save a download and upload.
-- Resonance Tester with the accelerometer on the Pi next to the printer (the usual OctoPrint
-  setup): the plugin reads the accelerometer (230400 baud, packed samples) and streams to the
-  tester's UI; or embed the tester as it is (Web Serial browsers only); or also drive the test
-  moves and apply the result (FT_MOTION G-codes, then `M500`). Needs the tester's author; check its
-  license before bundling anything.
 
 ### Binary G-code (.bgcode)
 
@@ -355,7 +376,7 @@ listing results with links to the site.
 1. Finish phase 2 basics: remaining install methods, "flash on port", PlatformIO build.
 2. Small, independent wins that can ship any time: calibration links, docs search, M503 viewer.
 3. Phase 3: shared `schema.js`, config viewer, editor, build from it.
-4. Calibration integration beyond links (needs the tester's author).
+4. Resonance Tester parts 2 and 3 (accelerometer on the host, sweep from the host).
 
 ## Open questions
 
@@ -366,4 +387,4 @@ listing results with links to the site.
 - Shared `schema.js`: where it lives (own repo, or in ABM) and how tools get versioned copies.
 
 Answered 2026-12-08: G-code descriptions come from marlinfw.org; one shared `schema.js` for all
-config-parsing tools; calibration is links only for now.
+config-parsing tools. Answered 2026-12-21: the Resonance Tester gets integrated in three parts.

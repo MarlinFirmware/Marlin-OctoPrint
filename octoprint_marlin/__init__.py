@@ -11,6 +11,8 @@ when a newer Marlin release is available for it. See docs/ROADMAP.md for the pla
   builds.py     MarlinBuilds catalog (prebuilt firmware), matching, download
   flashing.py   install methods and flashing tools (avrdude, ...)
   installer.py  OctoPrint glue for picking, downloading and flashing a build
+  shaping.py    input shaping reports and G-code (M493, M593)
+  tuning.py     OctoPrint glue for reading and setting the input shapers
 """
 
 import os
@@ -25,6 +27,7 @@ from octoprint.util import RepeatedTimer
 from .installer import Installer, UserError
 from .printers import FIRMWARE_TYPES, PrinterStore
 from .releases import ReleaseCache
+from .tuning import ShaperTuning
 from .versions import parse_firmware_name, parse_releases, parse_version, release_info, summarize
 
 TIMER_INTERVAL_SECS = 15 * 60  # how often to see whether a release check is due
@@ -45,6 +48,7 @@ class MarlinPlugin(
         self._cache = None
         self._timer = None
         self._installer = None
+        self._tuning = None
         self._check_lock = threading.Lock()
 
     ##~~ StartupPlugin / ShutdownPlugin
@@ -54,6 +58,7 @@ class MarlinPlugin(
         self._store = PrinterStore(os.path.join(folder, "printers.json"), logger=self._logger)
         self._cache = ReleaseCache(os.path.join(folder, "releases.json"), logger=self._logger)
         self._installer = Installer(self)
+        self._tuning = ShaperTuning(self)
         self._timer = RepeatedTimer(TIMER_INTERVAL_SECS, self._check_if_due, run_first=True, daemon=True)
         self._timer.start()
         self._logger.info(
@@ -76,6 +81,8 @@ class MarlinPlugin(
             "check_interval_hours": 24,
             "include_prereleases": False,
             "avrdude_path": "",  # empty: use the avrdude on PATH
+            # Opened in its own window: Web Serial needs https, and OctoPrint usually has plain http
+            "resonance_tester_url": "https://dbuezas.github.io/usb-Input-shaper-calibrator/",
         }
 
     def get_settings_version(self):
@@ -138,6 +145,8 @@ class MarlinPlugin(
             Events.CONNECTED,
             Events.DISCONNECTED,
         ):
+            if event == Events.DISCONNECTED and self._tuning:
+                self._tuning.on_disconnected()
             self._push_state()
 
     ##~~ SimpleApiPlugin
@@ -156,6 +165,10 @@ class MarlinPlugin(
             "clear_build": ["profile"],
             "download": ["profile"],
             "flash": ["profile", "method"],
+            # Input shaping (see tuning.py); "results" as sent by the resonance tester
+            "shaping_read": ["profile"],
+            "shaping_plan": ["profile", "results"],  # + optional "enable_ftm", "save"
+            "shaping_apply": ["profile", "results"],  # + optional "enable_ftm", "save"
         }
 
     def is_api_protected(self):
@@ -210,6 +223,13 @@ class MarlinPlugin(
                     self._installer.download(profile_id)
                 elif command == "flash":
                     self._installer.flash(profile_id, data["method"], self._connected_profile_id())
+                elif command == "shaping_read":
+                    self._tuning.read(profile_id)
+                elif command in ("shaping_plan", "shaping_apply"):
+                    args = (profile_id, data["results"], bool(data.get("enable_ftm")), bool(data.get("save")))
+                    if command == "shaping_plan":
+                        return flask.jsonify(self._tuning.plan(*args))
+                    self._tuning.apply(*args)
             except UserError as exc:
                 flask.abort(400, description=str(exc))
             except (IOError, OSError) as exc:
@@ -304,6 +324,7 @@ class MarlinPlugin(
         return {
             "printers": printers,
             "jobs": (self._installer.jobs() if self._installer else {}) if include_jobs else None,
+            "shaping": self._tuning.as_dict() if include_jobs and self._tuning else None,
             "releases": {
                 "count": len(releases),
                 "fetched": self._cache.fetched if self._cache else 0,
@@ -339,6 +360,11 @@ class MarlinPlugin(
             return True  # "handled": OctoPrint doesn't connect
         return False
 
+    ##~~ Received lines hook: replies with the input shaping settings
+
+    def on_line_received(self, comm, line, *args, **kwargs):
+        return self._tuning.on_received(comm, line) if self._tuning else line
+
     ##~~ Software Update hook
 
     def get_update_information(self):
@@ -367,4 +393,5 @@ def __plugin_load__():
     __plugin_hooks__ = {
         "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information,
         "octoprint.printer.handle_connect": __plugin_implementation__.handle_connect,
+        "octoprint.comm.protocol.gcode.received": __plugin_implementation__.on_line_received,
     }

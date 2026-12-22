@@ -14,6 +14,11 @@ downloads the one you pick (checksum verified), and installs it: flashed over US
 for AVR boards, or saved with the exact file name to copy to the SD card for boards that update
 from SD. More install methods and building from source with PlatformIO are next.
 
+It also sets input shapers: it opens the
+[Marlin USB Resonance Tester](https://github.com/dbuezas/usb-Input-shaper-calibrator), which measures
+resonance with a USB accelerometer, and sends the shapers you pick to the printer after you check
+the G-code.
+
 Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Requirements:** OctoPrint 1.11 or newer. Tested on 1.11.8 and 2.0.2.
