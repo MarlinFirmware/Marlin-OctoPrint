@@ -272,7 +272,7 @@ The tester opens in **its own window**, not an iframe or a bundled copy: Web Ser
 context, and OctoPrint is usually plain http on the LAN, which makes an iframe insecure too (checked
 in Chrome). `postMessage` works between the windows in both directions.
 
-1. **Results to the printer** (done; needs the tester's `host-integration` branch merged and
+1. **Results to the printer** (done; needs dbuezas/usb-Input-shaper-calibrator#13 merged and
    deployed). The plugin reads the shaping settings (`M493 V`, `M503`), tells the tester which
    shapers and FTM_FS the firmware has, and gets shapers back as numbers. `shaping.py` checks them
    and makes the G-code (M493 and/or M593), which the user sees before it is sent.
@@ -287,7 +287,7 @@ in Chrome). `postMessage` works between the windows in both directions.
    added in a patch release. Not while printing; warn that it homes and shakes the machine.
 
 Firmware: Marlin up to 2.1.3.1 can't say which shapers it was built with, and `M493 C` accepts a
-missing one and then shapes nothing. Marlin branch `bf2_ftm_host_info` extends the `M493 V` reply:
+missing one and then shapes nothing. MarlinFirmware/Marlin#29130 extends the `M493 V` reply:
 `FTM V2 FS:1000 C:0,1,2,8` (C codes). Without it the plugin offers all shapers and says so.
 
 ### Calibration links
