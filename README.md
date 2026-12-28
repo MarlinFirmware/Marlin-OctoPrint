@@ -21,7 +21,7 @@ the shapers you pick to the printer after you check the G-code.
 
 Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-**Requirements:** OctoPrint 1.11 or newer. Tested on 1.11.8 and 2.0.2.
+**Requirements:** OctoPrint 1.11 or newer. Tested on 1.11.8 and 2.0.3.
 
 **Status:** early release. Flashing AVR boards over USB with avrdude has been tested on a real
 printer, but on few boards so far, so it is still marked experimental.
