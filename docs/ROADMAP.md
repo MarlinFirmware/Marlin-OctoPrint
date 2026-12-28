@@ -278,7 +278,8 @@ in Chrome). `postMessage` works between the windows in both directions.
    and makes the G-code (M493 and/or M593), which the user sees before it is sent.
    Messages: see `UI/src/host.ts` in the tester.
 2. **Accelerometer on the OctoPrint host** (done but hidden: the `host_accelerometer` setting is off
-   until the public tester has the `host-accelerometer` branch; not tried with a real board yet). `accelerometer.py`
+   until the public tester has the `host-accelerometer` branch; tried on 2026-12-28 with a FLY ADXL345
+   and a BIQU BX, OctoPrint on a Mac). `accelerometer.py`
    reads the board (230400 baud, 19 KB/s) and `tuning.py` sends the bytes over the websocket about
    20 times a second. The tab passes them to the tester's window, so any browser works.
    Reading stops when the tester is closed, or 30 s after the browser last asked for more.
