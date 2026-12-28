@@ -621,8 +621,8 @@ $(function () {
         self.loadAccelPorts = function () {
             if (!self.canEdit()) return;
             OctoPrint.simpleApiCommand("marlin", "accel_ports", {}).done(function (r) {
-                var known = _.find(r.ports, "known");
-                var want = self.accelPort() || r.chosen || (known && known.port);
+                // Don't guess from the USB ID: many printers have the same one as the accelerometer boards
+                var want = self.accelPort() || r.chosen;
                 self.accelPorts(r.ports);
                 self.accelPort(_.any(r.ports, { port: want }) ? want : undefined);
             });

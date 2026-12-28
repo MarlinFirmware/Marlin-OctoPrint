@@ -1,8 +1,9 @@
 import logging
+import os
 import threading
 
 import pytest
-from accelerometer import CHECK_PACKETS, LEASE_SECS, AccelerometerReader, is_known_board, looks_like_accelerometer
+from accelerometer import CHECK_PACKETS, LEASE_SECS, AccelerometerReader, is_known_board, looks_like_accelerometer, same_port
 
 SAMPLE = bytes([0xFF, 1, 2, 3, 4, 5])
 RATE = bytes([0xFE, 0x52, 0x80, 0x0C, 0x7F, 0xF3])
@@ -133,3 +134,12 @@ def test_open_error():
     reader = AccelerometerReader(fail, None, done.set, logging.getLogger("t"))
     reader.start("a")
     assert done.wait(5) and reader.error == "Permission denied"
+
+
+def test_same_port(tmp_path):
+    port, link = tmp_path / "ttyACM0", tmp_path / "usb-printer"
+    port.write_text("")
+    os.symlink(str(port), str(link))
+    assert same_port(str(port), str(link)) and same_port(str(port), str(port))
+    assert not same_port(str(port), str(tmp_path / "ttyACM1"))
+    assert not same_port(str(port), None) and not same_port("", "")

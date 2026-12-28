@@ -9,6 +9,7 @@ they are, so this only checks that they look right.
 No OctoPrint imports here, so it can be tested with plain pytest.
 """
 
+import os
 import threading
 import time
 
@@ -21,12 +22,18 @@ CHUNK_SIZE = 960  # 160 samples, 50 ms at 3200 Hz
 READ_TIMEOUT_SECS = 0.05
 LEASE_SECS = 30  # stop when the browser hasn't asked to go on for this long
 
-# USB IDs of boards the tester has firmware for: RP2040, STM32 virtual COM port
+# USB IDs of boards the tester has firmware for: RP2040, STM32 virtual COM port.
+# Many printers have the same ones, so they only sort the list: never pick a port by its ID.
 KNOWN_USB_IDS = ((0x2E8A, None), (0x0483, 0x5740))
 
 
 def is_known_board(vid, pid):
     return any(vid == v and p in (None, pid) for v, p in KNOWN_USB_IDS)
+
+
+def same_port(a, b):
+    """True if both name the same port, also through a link such as /dev/serial/by-id/..."""
+    return bool(a and b) and os.path.realpath(a) == os.path.realpath(b)
 
 
 def looks_like_accelerometer(data):

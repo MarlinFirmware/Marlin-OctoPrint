@@ -16,10 +16,10 @@ import base64
 import threading
 
 from . import shaping
-from .accelerometer import BAUD_RATE, READ_TIMEOUT_SECS, AccelerometerReader, is_known_board
+from .accelerometer import BAUD_RATE, READ_TIMEOUT_SECS, AccelerometerReader, is_known_board, same_port
 from .installer import UserError
 
-READ_TIMEOUT_SECS = 15
+REPLY_TIMEOUT_SECS = 15
 MAX_LINES = 1000
 
 ACCEL_ERRORS = {
@@ -63,10 +63,10 @@ class HostAccelerometer:
         ports = [
             {"port": p.device, "label": "{} ({})".format(p.device, p.description), "known": is_known_board(p.vid, p.pid)}
             for p in list_ports.comports()
-            if p.device != printer_port and p.vid is not None
+            if not same_port(p.device, printer_port) and p.vid is not None
         ]
         ports.sort(key=lambda p: (not p["known"], p["port"]))
-        if chosen and chosen != printer_port and chosen not in [p["port"] for p in ports]:
+        if chosen and not same_port(chosen, printer_port) and chosen not in [p["port"] for p in ports]:
             ports.append({"port": chosen, "label": chosen, "known": False})
         return {"ports": ports, "chosen": chosen}
 
@@ -149,7 +149,7 @@ class ShaperTuning:
         report = error = None
         try:
             self._plugin._printer.commands(list(first + shaping.READ_COMMANDS), tags={"plugin:marlin"})
-            if not self._done.wait(READ_TIMEOUT_SECS):
+            if not self._done.wait(REPLY_TIMEOUT_SECS):
                 error = "The printer didn't answer in time"
             else:
                 report = shaping.parse_report(self._lines)
