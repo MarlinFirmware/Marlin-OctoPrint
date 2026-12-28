@@ -103,3 +103,13 @@ def test_plan_problems():
 def test_bad_results(results):
     with pytest.raises(ValueError):
         shaping.clean_results(results)
+
+
+@pytest.mark.parametrize("url", ["https://example.com/tester/", "http://192.168.1.5:4173/"])
+def test_tester_url_kept(url):
+    assert shaping.clean_tester_url(" " + url + " ") == url
+
+
+@pytest.mark.parametrize("url", [None, "", "  ", "example.com", "javascript:alert(1)", "ftp://example.com/", "http://", "http://[bad"])
+def test_tester_url_default(url):
+    assert shaping.clean_tester_url(url) == shaping.DEFAULT_TESTER_URL

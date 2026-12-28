@@ -14,6 +14,10 @@ No OctoPrint imports here, so it can be tested with plain pytest.
 """
 
 import re
+from urllib.parse import urlparse
+
+# Opened in its own window: Web Serial needs https, and OctoPrint usually has plain http
+DEFAULT_TESTER_URL = "https://dbuezas.github.io/usb-Input-shaper-calibrator/"
 
 # M493 C<code>, see ftMotionShaper_t in Marlin/src/module/ft_motion/shaping.h
 SHAPER_CODES = {"zv": 1, "zvd": 2, "zvdd": 3, "zvddd": 4, "ei": 5, "2hei": 6, "3hei": 7, "mzv": 8}
@@ -33,6 +37,17 @@ READ_COMMANDS = ("M493 V", "M503", "M118 " + END_MARK)
 _RE_FTM = re.compile(r"\bFTM V(\d+)(?:.*? FS:(\d+))?(?:.*? C:([\d,]+))?")
 _RE_SETTING = re.compile(r"^(?:echo:)?\s*(M493|M593)\s+(.*)$")
 _RE_PARAM = re.compile(r"([A-Z])(-?\d+(?:\.\d+)?)?")
+
+
+def clean_tester_url(value):
+    """The address of the tester from the settings, or the default if it isn't a web address."""
+    url = str(value or "").strip()
+    try:
+        parts = urlparse(url)
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        valid = False
+    return url if valid else DEFAULT_TESTER_URL
 
 
 def parse_report(lines):

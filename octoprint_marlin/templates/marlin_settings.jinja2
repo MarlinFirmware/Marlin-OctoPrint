@@ -142,4 +142,11 @@
             <span class="help-block"><small>{{ _('For flashing AVR boards. Leave empty to use the avrdude installed on this system (e.g. sudo apt install avrdude).') }}</small></span>
         </div>
     </div>
+    <div class="control-group">
+        <label class="control-label">{{ _('Resonance Tester address') }}</label>
+        <div class="controls">
+            <input type="url" class="input-xlarge" data-bind="value: resonance_tester_url">
+            <span class="help-block"><small>{{ _('Change it only to use your own copy of the tester. Clear it to go back to the public one.') }}</small></span>
+        </div>
+    </div>
 </form>

@@ -28,6 +28,7 @@ from octoprint.util import RepeatedTimer
 from .installer import Installer, UserError
 from .printers import FIRMWARE_TYPES, PrinterStore
 from .releases import ReleaseCache
+from .shaping import DEFAULT_TESTER_URL, clean_tester_url
 from .tuning import HostAccelerometer, ShaperTuning
 from .versions import parse_firmware_name, parse_releases, parse_version, release_info, summarize
 
@@ -86,8 +87,7 @@ class MarlinPlugin(
             "check_interval_hours": 24,
             "include_prereleases": False,
             "avrdude_path": "",  # empty: use the avrdude on PATH
-            # Opened in its own window: Web Serial needs https, and OctoPrint usually has plain http
-            "resonance_tester_url": "https://dbuezas.github.io/usb-Input-shaper-calibrator/",
+            "resonance_tester_url": DEFAULT_TESTER_URL,
             "accelerometer_port": "",  # the one used last; pyserial URLs (socket://...) work too
         }
 
@@ -100,6 +100,8 @@ class MarlinPlugin(
                 data["check_interval_hours"] = min(720, max(1, int(data["check_interval_hours"])))
             except (TypeError, ValueError):
                 del data["check_interval_hours"]
+        if "resonance_tester_url" in data:
+            data["resonance_tester_url"] = clean_tester_url(data["resonance_tester_url"])
         result = octoprint.plugin.SettingsPlugin.on_settings_save(self, data)
         self._push_state()  # include_prereleases changes what is offered
         return result
