@@ -16,8 +16,8 @@ from SD. More install methods and building from source with PlatformIO are next.
 
 It also sets input shapers: it opens the
 [Marlin USB Resonance Tester](https://github.com/dbuezas/usb-Input-shaper-calibrator), which measures
-resonance with a USB accelerometer (on the OctoPrint host or on your computer), and sends the shapers you pick to the printer after you check
-the G-code.
+resonance with a USB accelerometer plugged into your computer (in Chrome, Edge or Opera), and sends
+the shapers you pick to the printer after you check the G-code.
 
 Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -27,7 +27,8 @@ Later releases will help manage configurations. See [docs/ROADMAP.md](docs/ROADM
 printer, but on few boards so far, so it is still marked experimental.
 
 Settings > Marlin lists your printers and the updates for each; the release check interval,
-whether to include prereleases, and the avrdude path are set there too.
+whether to include prereleases, the avrdude path, and the address of the Resonance Tester are set
+there too.
 
 Flashing AVR boards needs avrdude on the OctoPrint host (`sudo apt install avrdude` on OctoPi).
 

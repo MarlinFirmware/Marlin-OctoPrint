@@ -54,8 +54,8 @@ All commands run from the repo root; `task` may be `uvx --from go-task-bin task`
    Stop the fake printer by PID afterwards and undo the two settings.
 7. Resonance Tester: serve a local build (`pnpm build && pnpm exec vite preview`) and set
    `plugins.marlin.resonance_tester_url` to it. Its **Simulate** button replaces the accelerometer.
-   For the accelerometer on the host, start MarlinSimUI with `--accel-port 8203` and set
-   `plugins.marlin.accelerometer_port` to `socket://host.docker.internal:8203`: it follows the simulated
+   The accelerometer on the host is hidden for now: set `plugins.marlin.host_accelerometer` to `true`.
+   Then start MarlinSimUI with `--accel-port 8203` and set `plugins.marlin.accelerometer_port` to `socket://host.docker.internal:8203`: it follows the simulated
    printer, so an `M495` sweep finds its resonance (55 Hz on X, 42 Hz on Y).
    Open OctoPrint by its LAN address too: localhost counts as secure and hides Web Serial problems.
 8. OctoPrint 1.11 (still supported): run a throwaway second instance on its own volume,

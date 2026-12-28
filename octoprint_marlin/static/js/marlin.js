@@ -618,8 +618,14 @@ $(function () {
         self._accelWanted = false; // this page's tester asked for the data
         self._accelMessages = 0;
 
+        // A hidden setting, until the public tester can use this
+        self.hostAccel = ko.pureComputed(function () {
+            var settings = self.pluginSettings();
+            return !!settings && !!ko.unwrap(settings.host_accelerometer);
+        });
+
         self.loadAccelPorts = function () {
-            if (!self.canEdit()) return;
+            if (!self.canEdit() || !self.hostAccel()) return;
             OctoPrint.simpleApiCommand("marlin", "accel_ports", {}).done(function (r) {
                 // Don't guess from the USB ID: many printers have the same one as the accelerometer boards
                 var want = self.accelPort() || r.chosen;
@@ -676,7 +682,7 @@ $(function () {
         self._sendHostInfo = function () {
             if (!self._tester || self._tester.closed) return;
             var s = self.shaping();
-            var info = { type: "resonance-tester:host", name: "OctoPrint", accelerometer: !!self.accelPort() };
+            var info = { type: "resonance-tester:host", name: "OctoPrint", accelerometer: self.hostAccel() && !!self.accelPort() };
             if (self.shapingReport()) {
                 if (s.shapers) info.shapers = s.shapers;
                 if (s.report.ftm && s.report.ftm.fs) info.ftmFs = s.report.ftm.fs;

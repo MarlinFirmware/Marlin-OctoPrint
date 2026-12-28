@@ -88,6 +88,8 @@ class MarlinPlugin(
             "include_prereleases": False,
             "avrdude_path": "",  # empty: use the avrdude on PATH
             "resonance_tester_url": DEFAULT_TESTER_URL,
+            # Hidden until the public tester can read an accelerometer through OctoPrint (docs/ROADMAP.md)
+            "host_accelerometer": False,
             "accelerometer_port": "",  # the one used last; pyserial URLs (socket://...) work too
         }
 
@@ -207,6 +209,8 @@ class MarlinPlugin(
         except (IOError, OSError) as exc:
             flask.abort(400, description="MarlinBuilds: {}".format(exc))
 
+        if command.startswith("accel_") and not self._settings.get_boolean(["host_accelerometer"]):
+            flask.abort(400, description="Reading an accelerometer on the OctoPrint host is off")
         if command == "accel_ports":
             return flask.jsonify(self._accelerometer.ports())
         if command in ("accel_start", "accel_keep", "accel_stop"):

@@ -272,21 +272,23 @@ The tester opens in **its own window**, not an iframe or a bundled copy: Web Ser
 context, and OctoPrint is usually plain http on the LAN, which makes an iframe insecure too (checked
 in Chrome). `postMessage` works between the windows in both directions.
 
-1. **Results to the printer** (done; needs dbuezas/usb-Input-shaper-calibrator#13 merged and
-   deployed). The plugin reads the shaping settings (`M493 V`, `M503`), tells the tester which
+1. **Results to the printer** (done; the public tester has it since 2026-12-27,
+   dbuezas/usb-Input-shaper-calibrator#13). The plugin reads the shaping settings (`M493 V`, `M503`), tells the tester which
    shapers and FTM_FS the firmware has, and gets shapers back as numbers. `shaping.py` checks them
    and makes the G-code (M493 and/or M593), which the user sees before it is sent.
    Messages: see `UI/src/host.ts` in the tester.
-2. **Accelerometer on the OctoPrint host** (done; needs the tester's `host-accelerometer` branch,
-   which builds on #13, merged and deployed; not tried with a real board yet). `accelerometer.py`
+2. **Accelerometer on the OctoPrint host** (done but hidden: the `host_accelerometer` setting is off
+   until the public tester has the `host-accelerometer` branch; not tried with a real board yet). `accelerometer.py`
    reads the board (230400 baud, 19 KB/s) and `tuning.py` sends the bytes over the websocket about
    20 times a second. The tab passes them to the tester's window, so any browser works.
    Reading stops when the tester is closed, or 30 s after the browser last asked for more.
    The port is opened exclusively, so OctoPrint can't take it for a printer while it's in use. It is
    NOT added to OctoPrint's blocklist: `/dev/ttyACM0` can be the printer the next time.
+   The user picks the port: printers and accelerometer boards share USB IDs, so the tab doesn't guess.
 3. **Sweep from the host** with the live spectrum: `M495 X S`, abort with `M496`. Sent by hand from the
-   terminal it already works with part 2. Before offering it as a button, Marlin needs the fix in
-   MarlinFirmware/Marlin#29131: with standard motion, the move after a sweep can go the wrong way. Needs
+   terminal it already works with part 2. Before offering it as a button, require
+   firmware with MarlinFirmware/Marlin#29131 (merged 2026-12-25): without it, with standard motion, the
+   move after a sweep can go the wrong way. Needs
    `RESONANCE_TEST` (off by default, 32-bit, `EMERGENCY_PARSER`). Marlin doesn't say when the sweep
    ends (5-100 Hz takes about 173 s after homing) and M115 doesn't list the feature; both can be
    added in a patch release. Not while printing; warn that it homes and shakes the machine.
